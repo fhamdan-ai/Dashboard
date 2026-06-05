@@ -1,0 +1,1243 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Maknoon — Quran Classes Analytics</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+/* ═══ RESET & TOKENS ══════════════════════════════════════════ */
+*, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+:root {
+  --g1:#2B7E67; --g2:#86B3A8; --gold:#AF967A; --gold-lt:#e8d8c4;
+  --mint:#F1F9F5; --mint2:#deeee9;
+  --dark:#1a3329; --dark2:#0f1f18;
+  --card:#fff; --bg:#eef6f2;
+  --txt:#1e2d26; --muted:#6b8278; --border:#c5ddd8;
+  --red:#C0392B; --orange:#E67E22; --warn:#AF967A;
+  --r8:8px; --r12:12px; --r16:16px;
+  --shadow:0 2px 12px rgba(43,126,103,.1);
+  --shadow-md:0 4px 24px rgba(43,126,103,.15);
+}
+body { font-family:'Segoe UI',system-ui,sans-serif; background:var(--bg); color:var(--txt); font-size:14px; min-height:100vh; }
+
+/* ═══ HEADER ═══════════════════════════════════════════════════ */
+.hdr {
+  background: linear-gradient(135deg, var(--dark2) 0%, var(--dark) 45%, #2a6654 100%);
+  color:#fff; padding:0; overflow:hidden; position:relative;
+}
+.hdr::after {
+  content:''; position:absolute; inset:0;
+  background: radial-gradient(ellipse at 80% 50%, rgba(175,150,122,.2) 0%, transparent 60%);
+  pointer-events:none;
+}
+.hdr-inner { display:flex; align-items:stretch; gap:0; position:relative; z-index:1; }
+
+/* Logo panel */
+.hdr-logo {
+  background:rgba(255,255,255,.06); border-right:1px solid rgba(255,255,255,.1);
+  padding:20px 28px; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  min-width:160px; gap:8px;
+}
+.logo-frame {
+  width:72px; height:80px; position:relative;
+}
+.logo-frame svg { width:100%; height:100%; }
+
+/* Main header content */
+.hdr-main { flex:1; padding:18px 28px; }
+.hdr-org { font-size:11px; letter-spacing:2px; text-transform:uppercase; color:var(--g2); margin-bottom:6px; font-weight:600; }
+.hdr-title { font-size:22px; font-weight:800; line-height:1.2; margin-bottom:4px; }
+.hdr-title span { color:var(--gold); }
+.hdr-sub { font-size:12px; color:rgba(255,255,255,.6); margin-bottom:12px; }
+.hdr-pills { display:flex; gap:8px; flex-wrap:wrap; }
+.hdr-pill {
+  background:rgba(255,255,255,.1); border:1px solid rgba(255,255,255,.2);
+  border-radius:20px; padding:4px 12px; font-size:11px; font-weight:600; letter-spacing:.3px;
+  display:flex; align-items:center; gap:5px;
+}
+.hdr-pill .dot { width:6px; height:6px; border-radius:50%; }
+
+/* Right stats panel */
+.hdr-stats {
+  display:grid; grid-template-columns:1fr 1fr; gap:1px;
+  background:rgba(255,255,255,.08); border-left:1px solid rgba(255,255,255,.1);
+  min-width:240px;
+}
+.hdr-stat {
+  padding:14px 20px; text-align:center;
+  background:rgba(255,255,255,.03);
+}
+.hdr-stat .sv { font-size:24px; font-weight:900; line-height:1; }
+.hdr-stat .sl { font-size:10px; color:rgba(255,255,255,.55); margin-top:3px; text-transform:uppercase; letter-spacing:.5px; font-weight:600; }
+.hdr-stat.gold .sv { color:var(--gold); }
+.hdr-stat.grn  .sv { color:#7de0c0; }
+
+/* ═══ SLICER BAR ════════════════════════════════════════════════ */
+.slicer-bar {
+  background:#fff; border-bottom:2px solid var(--border);
+  padding:10px 28px; position:sticky; top:0; z-index:200;
+  box-shadow:0 3px 16px rgba(43,126,103,.08);
+  display:flex; align-items:center; gap:16px; flex-wrap:wrap;
+}
+.slicer-label {
+  font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:1.5px;
+  color:var(--g1); white-space:nowrap; display:flex; align-items:center; gap:6px;
+}
+.slicer-label svg { opacity:.7; }
+.slicer-group { display:flex; align-items:center; gap:6px; }
+.slicer-group-label {
+  font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:.8px;
+  color:var(--muted); white-space:nowrap; margin-right:2px;
+}
+.slicer-btn {
+  padding:5px 12px; border-radius:20px; border:1.5px solid var(--border);
+  background:#fff; color:var(--muted); font-size:11px; font-weight:700;
+  cursor:pointer; transition:all .15s; white-space:nowrap; letter-spacing:.3px;
+}
+.slicer-btn:hover { border-color:var(--g1); color:var(--g1); background:var(--mint); }
+.slicer-btn.active { background:var(--g1); border-color:var(--g1); color:#fff; }
+.slicer-btn.active.gold-slicer { background:var(--gold); border-color:var(--gold); }
+.slicer-divider { width:1px; height:24px; background:var(--border); flex-shrink:0; }
+.reset-btn {
+  margin-left:auto; padding:5px 14px; border-radius:20px;
+  border:1.5px solid var(--border); background:#fff;
+  color:var(--muted); font-size:11px; font-weight:700; cursor:pointer;
+  transition:all .15s; display:flex; align-items:center; gap:5px;
+}
+.reset-btn:hover { border-color:var(--red); color:var(--red); }
+.filter-info {
+  font-size:11px; color:var(--g1); background:var(--mint);
+  padding:3px 10px; border-radius:10px; font-weight:600; display:none;
+}
+.filter-info.visible { display:inline-block; }
+
+/* ═══ TABS ══════════════════════════════════════════════════════ */
+.tabs {
+  background:#fff; display:flex; padding:0 28px;
+  border-bottom:1px solid var(--border); gap:0;
+}
+.tab {
+  padding:13px 20px; cursor:pointer; font-weight:700; color:var(--muted);
+  border-bottom:3px solid transparent; transition:all .2s; font-size:12px;
+  letter-spacing:.3px; white-space:nowrap; display:flex; align-items:center; gap:7px;
+}
+.tab:hover { color:var(--g1); }
+.tab.active { color:var(--g1); border-bottom-color:var(--g1); }
+.tab .tab-icon { font-size:14px; }
+
+/* ═══ CONTENT ═══════════════════════════════════════════════════ */
+.content { padding:24px 28px; max-width:1440px; margin:0 auto; }
+.page { display:none; } .page.active { display:block; }
+
+/* ═══ KPI STRIP ════════════════════════════════════════════════ */
+.kpi-strip { display:grid; grid-template-columns:repeat(6,1fr); gap:14px; margin-bottom:22px; }
+.kpi {
+  background:var(--card); border-radius:var(--r12); padding:16px 14px;
+  box-shadow:var(--shadow); position:relative; overflow:hidden; cursor:default;
+  transition:transform .15s, box-shadow .15s;
+}
+.kpi:hover { transform:translateY(-2px); box-shadow:var(--shadow-md); }
+.kpi::before {
+  content:''; position:absolute; top:0; left:0; right:0; height:3px;
+  background:var(--g1);
+}
+.kpi.red::before  { background:var(--red); }
+.kpi.gold::before { background:var(--gold); }
+.kpi.g2::before   { background:var(--g2); }
+.kpi-icon { font-size:20px; margin-bottom:6px; display:block; }
+.kpi-val { font-size:26px; font-weight:900; color:var(--g1); line-height:1; }
+.kpi.red  .kpi-val { color:var(--red); }
+.kpi.gold .kpi-val { color:var(--gold); }
+.kpi.g2   .kpi-val { color:var(--g2); }
+.kpi-lbl { font-size:10px; color:var(--muted); margin-top:5px; font-weight:700; text-transform:uppercase; letter-spacing:.6px; }
+.kpi-sub { font-size:10px; color:var(--muted); margin-top:2px; }
+
+/* ═══ GRIDS ════════════════════════════════════════════════════ */
+.g2 { display:grid; grid-template-columns:1fr 1fr; gap:18px; margin-bottom:18px; }
+.g3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:18px; margin-bottom:18px; }
+.g13 { display:grid; grid-template-columns:1fr 3fr; gap:18px; margin-bottom:18px; }
+.g31 { display:grid; grid-template-columns:3fr 1fr; gap:18px; margin-bottom:18px; }
+.mb18 { margin-bottom:18px; }
+
+/* ═══ CARDS ════════════════════════════════════════════════════ */
+.card {
+  background:var(--card); border-radius:var(--r16); padding:20px;
+  box-shadow:var(--shadow); position:relative; overflow:hidden;
+}
+.card-hdr {
+  display:flex; align-items:center; justify-content:space-between;
+  margin-bottom:16px; padding-bottom:12px; border-bottom:1px solid var(--mint2);
+}
+.card-title { font-size:12px; font-weight:800; color:var(--g1); text-transform:uppercase; letter-spacing:.8px; }
+.card-title-ar { font-size:12px; color:var(--muted); font-weight:600; }
+.chart-wrap { position:relative; }
+.h180 { height:180px; } .h220 { height:220px; } .h260 { height:260px; }
+.h300 { height:300px; } .h340 { height:340px; } .h380 { height:380px; }
+
+/* ═══ INSIGHT STRIP ════════════════════════════════════════════ */
+.insight-strip { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:22px; }
+.insight {
+  border-radius:var(--r12); padding:16px;
+  border-left:4px solid var(--g1); background:var(--card);
+  box-shadow:var(--shadow);
+}
+.insight.danger  { border-left-color:var(--red); background:#fff9f9; }
+.insight.warn    { border-left-color:var(--gold); background:#fffbf6; }
+.insight.success { border-left-color:var(--g1); background:#f5fbf8; }
+.insight-tag { font-size:10px; font-weight:800; text-transform:uppercase; letter-spacing:.8px; color:var(--muted); margin-bottom:6px; }
+.insight-val { font-size:22px; font-weight:900; color:var(--g1); margin-bottom:4px; }
+.insight.danger .insight-val { color:var(--red); }
+.insight.warn   .insight-val { color:var(--gold); }
+.insight p { font-size:12px; color:var(--muted); line-height:1.5; }
+.insight strong { color:var(--txt); }
+
+/* ═══ TABLE ════════════════════════════════════════════════════ */
+.tbl-wrap { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+thead th {
+  background:var(--g1); color:#fff; padding:10px 12px; text-align:left;
+  font-weight:700; font-size:11px; letter-spacing:.5px; text-transform:uppercase;
+}
+thead th:first-child { border-radius:var(--r8) 0 0 0; }
+thead th:last-child  { border-radius:0 var(--r8) 0 0; }
+tbody td { padding:10px 12px; border-bottom:1px solid var(--mint2); font-size:12px; }
+tbody tr:hover td { background:var(--mint); }
+tbody tr:last-child td { border-bottom:none; }
+.badge { display:inline-block; padding:3px 10px; border-radius:12px; font-size:10px; font-weight:800; color:#fff; letter-spacing:.3px; }
+.tier-dot { width:9px; height:9px; border-radius:50%; display:inline-block; margin-right:7px; }
+
+/* ═══ MODEL CARDS ══════════════════════════════════════════════ */
+.model-row { display:grid; grid-template-columns:repeat(3,1fr); gap:16px; margin-bottom:18px; }
+.model-card {
+  background:var(--card); border-radius:var(--r16); padding:20px;
+  box-shadow:var(--shadow); border-top:4px solid var(--g2); position:relative;
+}
+.model-card.best { border-top-color:var(--g1); }
+.best-flag {
+  position:absolute; top:14px; right:14px; background:var(--g1);
+  color:#fff; font-size:9px; font-weight:800; padding:3px 8px; border-radius:10px; letter-spacing:.5px;
+}
+.model-name { font-size:14px; font-weight:800; color:var(--txt); margin-bottom:16px; }
+.m-metric { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:5px; }
+.m-label { font-size:10px; color:var(--muted); font-weight:700; text-transform:uppercase; letter-spacing:.5px; }
+.m-val { font-size:18px; font-weight:900; }
+.pbar { height:5px; background:var(--mint2); border-radius:3px; margin-bottom:12px; }
+.pfill { height:100%; border-radius:3px; transition:width .6s ease; }
+
+/* ═══ FOOTER ═══════════════════════════════════════════════════ */
+.footer {
+  text-align:center; padding:20px; color:var(--muted); font-size:11px;
+  border-top:1px solid var(--border); margin-top:16px; background:var(--card);
+}
+
+/* ═══ SLICER ACTIVE HIGHLIGHT ══════════════════════════════════ */
+.slicer-active-bar {
+  background:linear-gradient(90deg, var(--mint) 0%, #fff 100%);
+  border-bottom:1px solid var(--mint2); padding:6px 28px;
+  font-size:11px; color:var(--g1); font-weight:700; display:none;
+  align-items:center; gap:8px;
+}
+.slicer-active-bar.visible { display:flex; }
+.active-filter-chip {
+  background:var(--g1); color:#fff; padding:2px 10px; border-radius:10px;
+  font-size:10px; font-weight:700; display:flex; align-items:center; gap:5px;
+}
+.active-filter-chip.gold { background:var(--gold); }
+
+</style>
+</head>
+<body>
+
+<!-- ══ HEADER ══════════════════════════════════════════════════ -->
+<header class="hdr">
+  <div class="hdr-inner">
+    <!-- Logo -->
+    <div class="hdr-logo">
+      <div class="logo-frame">
+        <svg viewBox="0 0 90 100" xmlns="http://www.w3.org/2000/svg">
+          <!-- Ornate frame -->
+          <path d="M45 4 L58 14 L68 12 L74 22 L84 28 L82 40 L88 50 L82 60 L84 72 L74 78 L68 88 L58 86 L45 96 L32 86 L22 88 L16 78 L6 72 L8 60 L2 50 L8 40 L6 28 L16 22 L22 12 L32 14 Z" 
+                fill="none" stroke="#AF967A" stroke-width="2" opacity=".9"/>
+          <path d="M45 10 L56 18 L64 16 L69 24 L78 30 L76 40 L82 50 L76 60 L78 70 L69 76 L64 84 L56 82 L45 90 L34 82 L26 84 L21 76 L12 70 L14 60 L8 50 L14 40 L12 30 L21 24 L26 16 L34 18 Z" 
+                fill="none" stroke="#AF967A" stroke-width="1" opacity=".5"/>
+          <!-- Diamond top/bottom -->
+          <polygon points="45,2 49,7 45,12 41,7" fill="#AF967A" opacity=".8"/>
+          <polygon points="45,88 49,93 45,98 41,93" fill="#AF967A" opacity=".8"/>
+          <!-- Arabic text مكنون styled -->
+          <text x="45" y="46" text-anchor="middle" font-size="16" font-weight="bold" 
+                fill="#2B7E67" font-family="Georgia,serif" letter-spacing="1">مكنون</text>
+          <text x="45" y="62" text-anchor="middle" font-size="6.5" 
+                fill="#AF967A" font-family="Georgia,serif" letter-spacing=".5">Maknoon</text>
+        </svg>
+      </div>
+      <div style="text-align:center">
+        <div style="font-size:9px;color:rgba(255,255,255,.5);letter-spacing:.5px;text-transform:uppercase">Since 1386H</div>
+      </div>
+    </div>
+
+    <!-- Main -->
+    <div class="hdr-main">
+      <div class="hdr-org">جمعية تحفيظ القرآن الكريم بالرياض &nbsp;·&nbsp; Riyadh Quran Memorization Association</div>
+      <div class="hdr-title">Quran Classes <span>Performance Analytics</span></div>
+      <div class="hdr-sub">EQUA 598 Capstone &nbsp;·&nbsp; Executive MBA in Business Analytics &nbsp;·&nbsp; King Saud University &nbsp;·&nbsp; 2026</div>
+      <div class="hdr-pills">
+        <div class="hdr-pill"><span class="dot" style="background:#7de0c0"></span>Academic Year 1447H</div>
+        <div class="hdr-pill"><span class="dot" style="background:var(--gold)"></span>K-Means Clustering</div>
+        <div class="hdr-pill"><span class="dot" style="background:#ff8a80"></span>Random Forest Model</div>
+        <div class="hdr-pill"><span class="dot" style="background:var(--g2)"></span>AUC = 0.859</div>
+      </div>
+    </div>
+
+    <!-- Quick stats -->
+    <div class="hdr-stats">
+      <div class="hdr-stat gold"><div class="sv" id="hs-total">38,492</div><div class="sl">Total Tests</div></div>
+      <div class="hdr-stat grn"><div class="sv" id="hs-exc">94.5%</div><div class="sl">Excellence Rate</div></div>
+      <div class="hdr-stat"><div class="sv" style="color:#ff8a80" id="hs-fail">1.6%</div><div class="sl">Failure Rate</div></div>
+      <div class="hdr-stat"><div class="sv" style="color:var(--g2)" id="hs-cls">719</div><div class="sl">Active Classes</div></div>
+    </div>
+  </div>
+</header>
+
+<!-- ══ SLICER BAR ═══════════════════════════════════════════════ -->
+<div class="slicer-bar" id="slicerBar">
+  <div class="slicer-label">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
+    FILTERS
+  </div>
+  <div class="slicer-divider"></div>
+
+  <!-- Zone -->
+  <div class="slicer-group">
+    <span class="slicer-group-label" title="Multi-select enabled">Zone ✦</span>
+    <button class="slicer-btn" data-dim="zone" data-val="Al-Rawdah">Al-Rawdah</button>
+    <button class="slicer-btn" data-dim="zone" data-val="Central">Central</button>
+    <button class="slicer-btn" data-dim="zone" data-val="East">East</button>
+    <button class="slicer-btn" data-dim="zone" data-val="West">West</button>
+    <button class="slicer-btn" data-dim="zone" data-val="South">South</button>
+    <button class="slicer-btn" data-dim="zone" data-val="North">North</button>
+    <button class="slicer-btn" data-dim="zone" data-val="E-Learn">E-Learn</button>
+  </div>
+  <div class="slicer-divider"></div>
+
+  <!-- Gender -->
+  <div class="slicer-group">
+    <span class="slicer-group-label">Gender</span>
+    <button class="slicer-btn" data-dim="gender" data-val="Boys">Male</button>
+    <button class="slicer-btn" data-dim="gender" data-val="Girls">Female</button>
+  </div>
+  <div class="slicer-divider"></div>
+
+  <!-- Attendance -->
+  <div class="slicer-group">
+    <span class="slicer-group-label">Mode</span>
+    <button class="slicer-btn" data-dim="attend" data-val="In-Person">In-Person</button>
+    <button class="slicer-btn" data-dim="attend" data-val="Virtual">Virtual</button>
+  </div>
+  <div class="slicer-divider"></div>
+
+  <!-- Shift -->
+  <div class="slicer-group">
+    <span class="slicer-group-label">Shift</span>
+    <button class="slicer-btn" data-dim="shift" data-val="Morning">Morning</button>
+    <button class="slicer-btn" data-dim="shift" data-val="Evening">Evening</button>
+  </div>
+
+  <button class="reset-btn" onclick="resetFilters()">✕ Reset</button>
+</div>
+
+<!-- Active filter banner -->
+<div class="slicer-active-bar" id="activeBar">
+  <span style="color:var(--muted);font-weight:700">Showing:</span>
+  <span id="activeChips"></span>
+  <span id="filteredN" style="margin-left:auto;color:var(--muted)"></span>
+</div>
+
+<!-- ══ TABS ════════════════════════════════════════════════════ -->
+<div class="tabs">
+  <div class="tab active" onclick="showPage('overview',this)"><span class="tab-icon">◈</span> Overview</div>
+  <div class="tab" onclick="showPage('eda',this)"><span class="tab-icon">◉</span> Exploratory Analysis</div>
+  <div class="tab" onclick="showPage('cluster',this)"><span class="tab-icon">◎</span> Class Segmentation</div>
+  <div class="tab" onclick="showPage('model',this)"><span class="tab-icon">◆</span> Predictive Model</div>
+</div>
+
+<div class="content">
+
+<!-- ══════════════════════════════════════════════════════════════
+     PAGE 1 · OVERVIEW
+══════════════════════════════════════════════════════════════ -->
+<div id="page-overview" class="page active">
+
+  <!-- KPIs -->
+  <div class="kpi-strip">
+    <div class="kpi">
+      <span class="kpi-icon">📋</span>
+      <div class="kpi-val" id="kpi-total">38,492</div>
+      <div class="kpi-lbl">Total Tests</div>
+      <div class="kpi-sub">Academic Year 1447H</div>
+    </div>
+    <div class="kpi">
+      <span class="kpi-icon">✅</span>
+      <div class="kpi-val" id="kpi-pass">98.4%</div>
+      <div class="kpi-lbl">Pass Rate</div>
+    </div>
+    <div class="kpi">
+      <span class="kpi-icon">⭐</span>
+      <div class="kpi-val" id="kpi-exc">94.5%</div>
+      <div class="kpi-lbl">Excellence Rate</div>
+    </div>
+    <div class="kpi red">
+      <span class="kpi-icon">⚠️</span>
+      <div class="kpi-val" id="kpi-fail">1.6%</div>
+      <div class="kpi-lbl">Failure Rate</div>
+    </div>
+    <div class="kpi gold">
+      <span class="kpi-icon">🕌</span>
+      <div class="kpi-val" id="kpi-cls">719</div>
+      <div class="kpi-lbl">Active Classes</div>
+    </div>
+    <div class="kpi g2">
+      <span class="kpi-icon">🌍</span>
+      <div class="kpi-val">124</div>
+      <div class="kpi-lbl">Nationalities</div>
+    </div>
+  </div>
+
+  <!-- Insights -->
+  <div class="insight-strip">
+    <div class="insight danger">
+      <div class="insight-tag">🚨 Critical Finding</div>
+      <div class="insight-val">43 Classes</div>
+      <p>Show failure rates above <strong>5%</strong> — averaging <strong>16.5%</strong> failure. These Tier-5 classes need immediate intervention.</p>
+    </div>
+    <div class="insight warn">
+      <div class="insight-tag">📖 Curriculum Gap</div>
+      <div class="insight-val">17.1% Fail</div>
+      <p><strong>Full Khatma</strong> classes fail at 37× the rate of Al-Fatiha Onwards (0.46%). Advanced curriculum needs support.</p>
+    </div>
+    <div class="insight success">
+      <div class="insight-tag">🌐 Virtual Advantage</div>
+      <div class="insight-val">0.48% vs 1.76%</div>
+      <p>Virtual classes outperform in-person by <strong>3.7×</strong>. Morning shifts also show 40% better outcomes.</p>
+    </div>
+  </div>
+
+  <!-- Row 1: Grade donut + Monthly trend -->
+  <div class="g2">
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-title">Grade Distribution</div>
+        <div class="card-title-ar">توزيع التقديرات</div>
+      </div>
+      <div class="chart-wrap h260"><canvas id="c-grade"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-title">Monthly Failure Rate Trend</div>
+        <div class="card-title-ar">نسبة الرسوب الشهرية</div>
+      </div>
+      <div class="chart-wrap h260"><canvas id="c-monthly-line"></canvas></div>
+    </div>
+  </div>
+
+  <!-- Row 2: Gender + Attendance + Shift mini cards -->
+  <div class="g3">
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-title">By Gender</div>
+        <div class="card-title-ar">حسب الجنس</div>
+      </div>
+      <div class="chart-wrap h180"><canvas id="c-gender"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-title">By Attendance Mode</div>
+        <div class="card-title-ar">حسب نوع الحضور</div>
+      </div>
+      <div class="chart-wrap h180"><canvas id="c-attend"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-title">By Shift</div>
+        <div class="card-title-ar">حسب الدوام</div>
+      </div>
+      <div class="chart-wrap h180"><canvas id="c-shift"></canvas></div>
+    </div>
+  </div>
+
+</div><!-- /overview -->
+
+<!-- ══════════════════════════════════════════════════════════════
+     PAGE 2 · EDA
+══════════════════════════════════════════════════════════════ -->
+<div id="page-eda" class="page">
+
+  <div class="g2">
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-title">Failure Rate by Nationality</div>
+        <div class="card-title-ar">معدل الرسوب حسب الجنسية</div>
+      </div>
+      <div class="chart-wrap h340"><canvas id="c-nat-fail"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-title">Excellence Rate by Nationality</div>
+        <div class="card-title-ar">معدل الامتياز حسب الجنسية</div>
+      </div>
+      <div class="chart-wrap h340"><canvas id="c-nat-exc"></canvas></div>
+    </div>
+  </div>
+
+  <div class="g2">
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-title">Performance by Curriculum Branch</div>
+        <div class="card-title-ar">الأداء حسب الفرع</div>
+      </div>
+      <div class="chart-wrap h300"><canvas id="c-branch"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-title">Failure Rate by Geographic Zone</div>
+        <div class="card-title-ar">معدل الرسوب حسب النطاق</div>
+      </div>
+      <div class="chart-wrap h300"><canvas id="c-zone"></canvas></div>
+    </div>
+  </div>
+
+  <div class="g3">
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-title">By Day of Week</div>
+        <div class="card-title-ar">حسب يوم الأسبوع</div>
+      </div>
+      <div class="chart-wrap h200"><canvas id="c-day"></canvas></div>
+    </div>
+    <div class="card" style="grid-column:span 2;">
+      <div class="card-hdr">
+        <div class="card-title">Monthly Tests Volume</div>
+        <div class="card-title-ar">حجم الاختبارات الشهري</div>
+      </div>
+      <div class="chart-wrap h200"><canvas id="c-monthly-bar"></canvas></div>
+    </div>
+  </div>
+
+</div><!-- /eda -->
+
+<!-- ══════════════════════════════════════════════════════════════
+     PAGE 3 · CLASS SEGMENTATION
+══════════════════════════════════════════════════════════════ -->
+<div id="page-cluster" class="page">
+
+  <div class="g2">
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-title">Class Segments — K-Means (k=5)</div>
+        <div class="card-title-ar">شرائح الحلقات — K-Means</div>
+      </div>
+      <div class="chart-wrap h280"><canvas id="c-cluster-donut"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-title">Average Failure Rate per Tier</div>
+        <div class="card-title-ar">معدل الرسوب لكل شريحة</div>
+      </div>
+      <div class="chart-wrap h280"><canvas id="c-cluster-fail"></canvas></div>
+    </div>
+  </div>
+
+  <div class="card mb18">
+    <div class="card-hdr">
+      <div class="card-title">Cluster Profiles Summary</div>
+      <div class="card-title-ar">ملخص شرائح الحلقات</div>
+    </div>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr>
+          <th>Tier</th><th>Classes</th><th>Avg Failure Rate</th>
+          <th>Avg Class Size</th><th>Nat. Diversity</th><th>Action Priority</th>
+        </tr></thead>
+        <tbody id="cluster-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="g2">
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-title">Class Size by Tier</div>
+        <div class="card-title-ar">حجم الحلقة حسب الشريحة</div>
+      </div>
+      <div class="chart-wrap h240"><canvas id="c-cluster-size"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-title">Nationality Diversity by Tier</div>
+        <div class="card-title-ar">التنوع الجنسياتي حسب الشريحة</div>
+      </div>
+      <div class="chart-wrap h240"><canvas id="c-cluster-div"></canvas></div>
+    </div>
+  </div>
+
+</div><!-- /cluster -->
+
+<!-- ══════════════════════════════════════════════════════════════
+     PAGE 4 · PREDICTIVE MODEL
+══════════════════════════════════════════════════════════════ -->
+<div id="page-model" class="page">
+
+  <div class="model-row">
+    <div class="model-card">
+      <div class="model-name">Logistic Regression</div>
+      <div class="m-metric"><span class="m-label">Accuracy</span><span class="m-val" style="color:var(--g2)">70.1%</span></div>
+      <div class="pbar"><div class="pfill" style="width:70.1%;background:var(--g2)"></div></div>
+      <div class="m-metric"><span class="m-label">Recall</span><span class="m-val" style="color:var(--gold)">73.8%</span></div>
+      <div class="pbar"><div class="pfill" style="width:73.8%;background:var(--gold)"></div></div>
+      <div class="m-metric"><span class="m-label">AUC-ROC</span><span class="m-val" style="color:var(--muted)">0.792</span></div>
+      <div class="pbar"><div class="pfill" style="width:79.2%;background:var(--mint2)"></div></div>
+    </div>
+    <div class="model-card">
+      <div class="model-name">Decision Tree</div>
+      <div class="m-metric"><span class="m-label">Accuracy</span><span class="m-val" style="color:var(--g2)">76.4%</span></div>
+      <div class="pbar"><div class="pfill" style="width:76.4%;background:var(--g2)"></div></div>
+      <div class="m-metric"><span class="m-label">Recall</span><span class="m-val" style="color:var(--gold)">75.4%</span></div>
+      <div class="pbar"><div class="pfill" style="width:75.4%;background:var(--gold)"></div></div>
+      <div class="m-metric"><span class="m-label">AUC-ROC</span><span class="m-val" style="color:var(--muted)">0.781</span></div>
+      <div class="pbar"><div class="pfill" style="width:78.1%;background:var(--mint2)"></div></div>
+    </div>
+    <div class="model-card best">
+      <div class="best-flag">✓ BEST MODEL</div>
+      <div class="model-name">Random Forest</div>
+      <div class="m-metric"><span class="m-label">Accuracy</span><span class="m-val" style="color:var(--g1)">79.3%</span></div>
+      <div class="pbar"><div class="pfill" style="width:79.3%;background:var(--g1)"></div></div>
+      <div class="m-metric"><span class="m-label">Recall</span><span class="m-val" style="color:var(--g1)">77.9%</span></div>
+      <div class="pbar"><div class="pfill" style="width:77.9%;background:var(--g1)"></div></div>
+      <div class="m-metric"><span class="m-label">AUC-ROC</span><span class="m-val" style="color:var(--g1)">0.859</span></div>
+      <div class="pbar"><div class="pfill" style="width:85.9%;background:var(--g1)"></div></div>
+    </div>
+  </div>
+
+  <div class="g2">
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-title">Model Comparison — All Metrics</div>
+        <div class="card-title-ar">مقارنة النماذج</div>
+      </div>
+      <div class="chart-wrap h300"><canvas id="c-models"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="card-hdr">
+        <div class="card-title">Top 10 Features — Random Forest</div>
+        <div class="card-title-ar">أهم 10 متغيرات تنبؤية</div>
+      </div>
+      <div class="chart-wrap h300"><canvas id="c-features"></canvas></div>
+    </div>
+  </div>
+
+  <div class="insight-strip">
+    <div class="insight success">
+      <div class="insight-tag">🎯 Best Model</div>
+      <div class="insight-val">AUC = 0.859</div>
+      <p>Random Forest detects <strong>~78% of failing tests</strong> before they occur, enabling proactive intervention.</p>
+    </div>
+    <div class="insight danger">
+      <div class="insight-tag">🔑 Top Predictor</div>
+      <div class="insight-val">Full Khatma</div>
+      <p><strong>Curriculum type</strong> is the strongest predictor of failure, followed by nationality group and class size.</p>
+    </div>
+    <div class="insight warn">
+      <div class="insight-tag">⚖️ Class Imbalance</div>
+      <div class="insight-val">SMOTE Applied</div>
+      <p>Only 1.6% of tests result in failure. <strong>SMOTE oversampling</strong> was applied to balance the training set.</p>
+    </div>
+  </div>
+
+</div><!-- /model -->
+
+</div><!-- /content -->
+
+<div class="footer">
+  Maknoon Quran Classes Analytics · جمعية تحفيظ القرآن بالرياض ·
+  EQUA 598 Capstone · King Saud University · 2026
+</div>
+
+<script>
+// ══ DATA ════════════════════════════════════════════════════════
+const SD = {"all": {"n": 38492, "fail_n": 612, "exc_n": 36391, "vg_n": 1489, "fail_pct": 1.59, "exc_pct": 94.54, "pass_pct": 98.41, "grade": {"Excellent": 36391, "Very Good": 1489, "Failed": 612}, "branch": {"labels": ["Juz Amma", "Juz Amma+Tabarak", "Al-Fatiha Onwards", "An-Nas Onwards"], "fail_pct": [0.88, 1.57, 1.6, 2.22], "exc_pct": [96.21, 94.06, 95.43, 92.09], "n": [10129, 3184, 13887, 11292]}, "zone": {"labels": ["Al-Rawdah", "Central", "East", "West", "South", "North", "E-Learning", "Distance"], "fail_pct": [3.22, 1.97, 1.85, 1.69, 1.18, 0.74, 0.57, 0.22], "exc_pct": [91.99, 90.91, 93.77, 94.3, 95.97, 97.44, 98.35, 98.64], "n": [4009, 6357, 5557, 6335, 8383, 2306, 4054, 1393]}, "nat": {"labels": ["Saudi", "Yemeni", "Other", "Syrian", "Egyptian", "Sudanese", "Indian", "Chadian", "Pakistani", "Nigerian"], "fail_pct": [1.28, 1.48, 1.89, 1.92, 1.63, 1.54, 4.03, 3.91, 1.78, 2.16], "exc_pct": [95.61, 94.89, 93.51, 92.92, 94.15, 95.77, 90.0, 83.37, 92.7, 91.56], "n": [13906, 8446, 4388, 3392, 3365, 2529, 620, 511, 507, 462]}, "monthly": {"labels": ["May", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], "fail_pct": [0.0, 1.35, 2.26, 7.34, 0.86, 1.79, 1.48], "exc_pct": [100.0, 95.83, 93.13, 90.48, 97.63, 94.13, 93.81], "n": [15, 5462, 4074, 504, 5107, 6358, 16972]}, "day": {"labels": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], "fail_pct": [1.15, 1.46, 1.49, 1.77, 2.33, 0.95, 1.51], "n": [5930, 7036, 6890, 8128, 5751, 2110, 2647]}, "gender": {"Boys": {"n": 13534, "fail_n": 395, "exc_n": 12114, "vg_n": 1025, "fail_pct": 2.92, "exc_pct": 89.51, "pass_pct": 97.08}, "Girls": {"n": 24958, "fail_n": 217, "exc_n": 24277, "vg_n": 464, "fail_pct": 0.87, "exc_pct": 97.27, "pass_pct": 99.13}}, "attend": {"In-Person": {"n": 33035, "fail_n": 586, "exc_n": 31024, "vg_n": 1425, "fail_pct": 1.77, "exc_pct": 93.91, "pass_pct": 98.23}, "Virtual": {"n": 5457, "fail_n": 26, "exc_n": 5367, "vg_n": 64, "fail_pct": 0.48, "exc_pct": 98.35, "pass_pct": 99.52}}, "shift_s": {"Morning": {"n": 5811, "fail_n": 65, "exc_n": 5632, "vg_n": 114, "fail_pct": 1.12, "exc_pct": 96.92, "pass_pct": 98.88}, "Evening": {"n": 32681, "fail_n": 547, "exc_n": 30759, "vg_n": 1375, "fail_pct": 1.67, "exc_pct": 94.12, "pass_pct": 98.33}}}, "zone": {"Al-Rawdah": {"n": 4009, "fail_n": 129, "exc_n": 3688, "vg_n": 192, "fail_pct": 3.22, "exc_pct": 91.99, "pass_pct": 96.78, "grade": {"Excellent": 3688, "Very Good": 192, "Failed": 129}, "branch": {"labels": ["Juz Amma", "Juz Amma+Tabarak", "Al-Fatiha Onwards", "An-Nas Onwards"], "fail_pct": [2.14, 2.29, 2.78, 5.21], "exc_pct": [94.2, 86.53, 93.46, 89.49], "n": [983, 349, 1621, 1056]}, "zone": {"labels": ["Al-Rawdah"], "fail_pct": [3.22], "exc_pct": [91.99], "n": [4009]}, "nat": {"labels": ["Saudi", "Other", "Egyptian", "Yemeni", "Syrian", "Sudanese", "Indian", "Jordanian", "Pakistani", "Nigerian"], "fail_pct": [2.61, 2.24, 2.74, 3.28, 3.25, 4.44, 23.19, 3.17, 7.69, 0.0], "exc_pct": [93.2, 92.34, 90.87, 90.87, 92.5, 92.44, 65.22, 96.83, 84.62, 97.3], "n": [1764, 535, 438, 427, 400, 225, 69, 63, 39, 37]}, "monthly": {"labels": ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], "fail_pct": [8.17, 3.27, 40.0, 0.75, 3.24, 2.77], "exc_pct": [88.56, 86.73, 50.0, 95.98, 90.71, 93.56], "n": [306, 490, 10, 398, 678, 2127]}, "day": {"labels": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], "fail_pct": [1.96, 3.67, 4.23, 2.93, 5.34, 4.35, 0.47], "n": [562, 1091, 638, 752, 356, 184, 426]}, "gender": {"Boys": {"n": 925, "fail_n": 103, "exc_n": 686, "vg_n": 136, "fail_pct": 11.14, "exc_pct": 74.16, "pass_pct": 88.86}, "Girls": {"n": 3084, "fail_n": 26, "exc_n": 3002, "vg_n": 56, "fail_pct": 0.84, "exc_pct": 97.34, "pass_pct": 99.16}}, "attend": {"In-Person": {"n": 3999, "fail_n": 129, "exc_n": 3682, "vg_n": 188, "fail_pct": 3.23, "exc_pct": 92.07, "pass_pct": 96.77}, "Virtual": {"n": 10, "fail_n": 0, "exc_n": 6, "vg_n": 4, "fail_pct": 0.0, "exc_pct": 60.0, "pass_pct": 100.0}}, "shift_s": {"Morning": {"n": 1224, "fail_n": 8, "exc_n": 1200, "vg_n": 16, "fail_pct": 0.65, "exc_pct": 98.04, "pass_pct": 99.35}, "Evening": {"n": 2785, "fail_n": 121, "exc_n": 2488, "vg_n": 176, "fail_pct": 4.34, "exc_pct": 89.34, "pass_pct": 95.66}}}, "Central": {"n": 6357, "fail_n": 125, "exc_n": 5779, "vg_n": 453, "fail_pct": 1.97, "exc_pct": 90.91, "pass_pct": 98.03, "grade": {"Excellent": 5779, "Very Good": 453, "Failed": 125}, "branch": {"labels": ["Juz Amma", "Juz Amma+Tabarak", "Al-Fatiha Onwards", "An-Nas Onwards"], "fail_pct": [0.48, 1.42, 1.71, 3.31], "exc_pct": [96.5, 93.02, 94.05, 84.4], "n": [1659, 702, 1579, 2417]}, "zone": {"labels": ["Central"], "fail_pct": [1.97], "exc_pct": [90.91], "n": [6357]}, "nat": {"labels": ["Yemeni", "Other", "Egyptian", "Sudanese", "Indian", "Syrian", "Saudi", "Pakistani", "Chadian", "Nigerian"], "fail_pct": [1.31, 3.34, 2.37, 1.77, 1.87, 1.93, 2.23, 1.2, 1.87, 3.33], "exc_pct": [93.93, 86.4, 88.17, 94.19, 92.52, 87.68, 95.82, 91.63, 74.3, 86.67], "n": [2206, 897, 676, 620, 481, 414, 359, 251, 214, 210]}, "monthly": {"labels": ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], "fail_pct": [0.14, 2.57, 6.98, 2.18, 2.24, 2.53], "exc_pct": [97.8, 90.6, 93.02, 95.41, 88.9, 87.3], "n": [1411, 777, 43, 458, 982, 2686]}, "day": {"labels": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], "fail_pct": [1.37, 2.41, 1.69, 2.27, 1.78, 1.69, 3.22], "n": [732, 748, 1245, 1499, 1291, 531, 311]}, "gender": {"Boys": {"n": 3293, "fail_n": 87, "exc_n": 2836, "vg_n": 370, "fail_pct": 2.64, "exc_pct": 86.12, "pass_pct": 97.36}, "Girls": {"n": 3064, "fail_n": 38, "exc_n": 2943, "vg_n": 83, "fail_pct": 1.24, "exc_pct": 96.05, "pass_pct": 98.76}}, "attend": {"In-Person": {"n": 6357, "fail_n": 125, "exc_n": 5779, "vg_n": 453, "fail_pct": 1.97, "exc_pct": 90.91, "pass_pct": 98.03}, "Virtual": {"n": 0, "fail_pct": 0, "exc_pct": 0, "pass_pct": 0, "fail_n": 0, "exc_n": 0}}, "shift_s": {"Morning": {"n": 948, "fail_n": 24, "exc_n": 861, "vg_n": 63, "fail_pct": 2.53, "exc_pct": 90.82, "pass_pct": 97.47}, "Evening": {"n": 5409, "fail_n": 101, "exc_n": 4918, "vg_n": 390, "fail_pct": 1.87, "exc_pct": 90.92, "pass_pct": 98.13}}}, "East": {"n": 5557, "fail_n": 103, "exc_n": 5211, "vg_n": 243, "fail_pct": 1.85, "exc_pct": 93.77, "pass_pct": 98.15, "grade": {"Excellent": 5211, "Very Good": 243, "Failed": 103}, "branch": {"labels": ["Juz Amma", "Juz Amma+Tabarak", "Al-Fatiha Onwards", "An-Nas Onwards"], "fail_pct": [1.54, 2.88, 1.88, 2.02], "exc_pct": [94.92, 91.85, 93.41, 92.92], "n": [2147, 417, 1807, 1186]}, "zone": {"labels": ["East"], "fail_pct": [1.85], "exc_pct": [93.77], "n": [5557]}, "nat": {"labels": ["Saudi", "Syrian", "Yemeni", "Other", "Egyptian", "Sudanese", "Jordanian", "Pakistani", "Chadian", "Indian"], "fail_pct": [1.33, 2.49, 3.17, 1.48, 1.71, 0.87, 1.45, 3.23, 5.56, 0.0], "exc_pct": [94.87, 91.67, 92.41, 93.22, 94.23, 96.54, 95.65, 87.1, 94.44, 90.91], "n": [2477, 1044, 725, 472, 468, 231, 69, 31, 18, 11]}, "monthly": {"labels": ["May", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], "fail_pct": [0.0, 2.01, 6.57, 8.7, 0.7, 2.03, 0.93], "exc_pct": [100.0, 94.6, 87.05, 84.78, 97.66, 92.95, 94.53], "n": [15, 945, 502, 46, 427, 936, 2686]}, "day": {"labels": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], "fail_pct": [1.23, 0.95, 1.0, 2.32, 4.39, 0.0, 1.61], "n": [650, 1054, 1096, 1423, 820, 203, 311]}, "gender": {"Boys": {"n": 2851, "fail_n": 80, "exc_n": 2585, "vg_n": 186, "fail_pct": 2.81, "exc_pct": 90.67, "pass_pct": 97.19}, "Girls": {"n": 2706, "fail_n": 23, "exc_n": 2626, "vg_n": 57, "fail_pct": 0.85, "exc_pct": 97.04, "pass_pct": 99.15}}, "attend": {"In-Person": {"n": 5557, "fail_n": 103, "exc_n": 5211, "vg_n": 243, "fail_pct": 1.85, "exc_pct": 93.77, "pass_pct": 98.15}, "Virtual": {"n": 0, "fail_pct": 0, "exc_pct": 0, "pass_pct": 0, "fail_n": 0, "exc_n": 0}}, "shift_s": {"Morning": {"n": 686, "fail_n": 5, "exc_n": 677, "vg_n": 4, "fail_pct": 0.73, "exc_pct": 98.69, "pass_pct": 99.27}, "Evening": {"n": 4871, "fail_n": 98, "exc_n": 4534, "vg_n": 239, "fail_pct": 2.01, "exc_pct": 93.08, "pass_pct": 97.99}}}, "West": {"n": 6335, "fail_n": 107, "exc_n": 5974, "vg_n": 254, "fail_pct": 1.69, "exc_pct": 94.3, "pass_pct": 98.31, "grade": {"Excellent": 5974, "Very Good": 254, "Failed": 107}, "branch": {"labels": ["Juz Amma", "Juz Amma+Tabarak", "Al-Fatiha Onwards", "An-Nas Onwards"], "fail_pct": [0.81, 2.12, 1.74, 2.58], "exc_pct": [95.46, 93.64, 94.96, 92.47], "n": [2224, 566, 1725, 1820]}, "zone": {"labels": ["West"], "fail_pct": [1.69], "exc_pct": [94.3], "n": [6335]}, "nat": {"labels": ["Saudi", "Yemeni", "Other", "Egyptian", "Sudanese", "Syrian", "Chadian", "Pakistani", "Nigerian", "Jordanian"], "fail_pct": [1.19, 2.77, 1.61, 1.43, 1.64, 1.61, 8.19, 0.0, 0.0, 0.0], "exc_pct": [95.13, 92.35, 95.05, 95.71, 93.99, 91.61, 84.8, 98.33, 93.22, 100.0], "n": [3121, 902, 808, 489, 366, 310, 171, 60, 59, 40]}, "monthly": {"labels": ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], "fail_pct": [1.03, 2.55, 9.84, 0.88, 1.42, 2.07], "exc_pct": [93.95, 90.51, 86.89, 98.53, 95.38, 93.58], "n": [1454, 274, 61, 681, 1060, 2805]}, "day": {"labels": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], "fail_pct": [0.54, 0.78, 2.8, 1.33, 4.31, 0.46, 1.71], "n": [1294, 898, 787, 1353, 927, 432, 644]}, "gender": {"Boys": {"n": 2224, "fail_n": 67, "exc_n": 1984, "vg_n": 173, "fail_pct": 3.01, "exc_pct": 89.21, "pass_pct": 96.99}, "Girls": {"n": 4111, "fail_n": 40, "exc_n": 3990, "vg_n": 81, "fail_pct": 0.97, "exc_pct": 97.06, "pass_pct": 99.03}}, "attend": {"In-Person": {"n": 6335, "fail_n": 107, "exc_n": 5974, "vg_n": 254, "fail_pct": 1.69, "exc_pct": 94.3, "pass_pct": 98.31}, "Virtual": {"n": 0, "fail_pct": 0, "exc_pct": 0, "pass_pct": 0, "fail_n": 0, "exc_n": 0}}, "shift_s": {"Morning": {"n": 1128, "fail_n": 18, "exc_n": 1101, "vg_n": 9, "fail_pct": 1.6, "exc_pct": 97.61, "pass_pct": 98.4}, "Evening": {"n": 5207, "fail_n": 89, "exc_n": 4873, "vg_n": 245, "fail_pct": 1.71, "exc_pct": 93.59, "pass_pct": 98.29}}}, "South": {"n": 8383, "fail_n": 99, "exc_n": 8045, "vg_n": 239, "fail_pct": 1.18, "exc_pct": 95.97, "pass_pct": 98.82, "grade": {"Excellent": 8045, "Very Good": 239, "Failed": 99}, "branch": {"labels": ["Juz Amma", "Juz Amma+Tabarak", "Al-Fatiha Onwards", "An-Nas Onwards"], "fail_pct": [0.24, 0.12, 2.03, 1.34], "exc_pct": [98.01, 98.39, 94.98, 94.61], "n": [2061, 868, 2910, 2544]}, "zone": {"labels": ["South"], "fail_pct": [1.18], "exc_pct": [95.97], "n": [8383]}, "nat": {"labels": ["Yemeni", "Saudi", "Syrian", "Other", "Egyptian", "Sudanese", "Pakistani", "Jordanian", "Chadian", "Indian"], "fail_pct": [1.04, 1.13, 1.5, 1.29, 1.52, 0.89, 3.7, 0.0, 0.0, 0.0], "exc_pct": [95.85, 95.89, 95.01, 96.77, 96.13, 97.33, 92.59, 97.92, 97.3, 96.88], "n": [2985, 2479, 802, 775, 594, 562, 54, 48, 37, 32]}, "monthly": {"labels": ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], "fail_pct": [1.57, 1.53, 6.47, 1.17, 1.8, 0.62], "exc_pct": [97.82, 95.4, 92.09, 97.3, 95.82, 95.41], "n": [827, 783, 139, 1369, 1388, 3877]}, "day": {"labels": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], "fail_pct": [1.13, 1.22, 0.96, 1.78, 0.65, 0.45, 1.54], "n": [1421, 1716, 1875, 1688, 1074, 220, 389]}, "gender": {"Boys": {"n": 3965, "fail_n": 51, "exc_n": 3766, "vg_n": 148, "fail_pct": 1.29, "exc_pct": 94.98, "pass_pct": 98.71}, "Girls": {"n": 4418, "fail_n": 48, "exc_n": 4279, "vg_n": 91, "fail_pct": 1.09, "exc_pct": 96.85, "pass_pct": 98.91}}, "attend": {"In-Person": {"n": 8383, "fail_n": 99, "exc_n": 8045, "vg_n": 239, "fail_pct": 1.18, "exc_pct": 95.97, "pass_pct": 98.82}, "Virtual": {"n": 0, "fail_pct": 0, "exc_pct": 0, "pass_pct": 0, "fail_n": 0, "exc_n": 0}}, "shift_s": {"Morning": {"n": 975, "fail_n": 9, "exc_n": 957, "vg_n": 9, "fail_pct": 0.92, "exc_pct": 98.15, "pass_pct": 99.08}, "Evening": {"n": 7408, "fail_n": 90, "exc_n": 7088, "vg_n": 230, "fail_pct": 1.21, "exc_pct": 95.68, "pass_pct": 98.79}}}, "North": {"n": 2306, "fail_n": 17, "exc_n": 2247, "vg_n": 42, "fail_pct": 0.74, "exc_pct": 97.44, "pass_pct": 99.26, "grade": {"Excellent": 2247, "Very Good": 42, "Failed": 17}, "branch": {"labels": ["Juz Amma", "Juz Amma+Tabarak", "Al-Fatiha Onwards", "An-Nas Onwards"], "fail_pct": [0.69, 6.49, 0.37, 0.9], "exc_pct": [97.69, 90.91, 98.0, 96.64], "n": [433, 77, 1350, 446]}, "zone": {"labels": ["North"], "fail_pct": [0.74], "exc_pct": [97.44], "n": [2306]}, "nat": {"labels": ["Saudi", "Other", "Egyptian", "Yemeni", "Syrian", "Jordanian", "Sudanese", "Pakistani", "Nigerian", "Chadian"], "fail_pct": [1.16, 0.0, 0.0, 0.0, 0.0, 0.0, 3.23, 0.0, 0.0, 0.0], "exc_pct": [96.35, 98.18, 100.0, 98.85, 100.0, 98.68, 95.16, 100.0, 100.0, 95.45], "n": [1288, 274, 243, 174, 108, 76, 62, 33, 24, 22]}, "monthly": {"labels": ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], "fail_pct": [0.0, 0.38, 0.88, 0.64, 0.85, 0.99], "exc_pct": [98.46, 98.87, 97.35, 98.51, 97.15, 96.39], "n": [195, 265, 113, 469, 351, 913]}, "day": {"labels": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], "fail_pct": [1.06, 0.76, 0.0, 0.77, 1.36, 0.0, 1.44], "n": [379, 528, 415, 392, 295, 158, 139]}, "gender": {"Boys": {"n": 276, "fail_n": 7, "exc_n": 257, "vg_n": 12, "fail_pct": 2.54, "exc_pct": 93.12, "pass_pct": 97.46}, "Girls": {"n": 2030, "fail_n": 10, "exc_n": 1990, "vg_n": 30, "fail_pct": 0.49, "exc_pct": 98.03, "pass_pct": 99.51}}, "attend": {"In-Person": {"n": 2306, "fail_n": 17, "exc_n": 2247, "vg_n": 42, "fail_pct": 0.74, "exc_pct": 97.44, "pass_pct": 99.26}, "Virtual": {"n": 0, "fail_pct": 0, "exc_pct": 0, "pass_pct": 0, "fail_n": 0, "exc_n": 0}}, "shift_s": {"Morning": {"n": 477, "fail_n": 1, "exc_n": 467, "vg_n": 9, "fail_pct": 0.21, "exc_pct": 97.9, "pass_pct": 99.79}, "Evening": {"n": 1829, "fail_n": 16, "exc_n": 1780, "vg_n": 33, "fail_pct": 0.87, "exc_pct": 97.32, "pass_pct": 99.13}}}, "E-Learning": {"n": 4054, "fail_n": 23, "exc_n": 3987, "vg_n": 44, "fail_pct": 0.57, "exc_pct": 98.35, "pass_pct": 99.43, "grade": {"Excellent": 3987, "Very Good": 44, "Failed": 23}, "branch": {"labels": ["Juz Amma", "Juz Amma+Tabarak", "Al-Fatiha Onwards", "An-Nas Onwards"], "fail_pct": [0.0, 1.9, 0.82, 0.22], "exc_pct": [98.98, 98.1, 97.95, 98.82], "n": [392, 105, 2199, 1358]}, "zone": {"labels": ["E-Learning"], "fail_pct": [0.57], "exc_pct": [98.35], "n": [4054]}, "nat": {"labels": ["Saudi", "Yemeni", "Egyptian", "Sudanese", "Other", "Syrian", "Nigerian", "Pakistani", "Chadian", "Jordanian"], "fail_pct": [0.53, 0.38, 0.75, 0.52, 1.47, 0.45, 0.0, 0.0, 0.0, 0.0], "exc_pct": [98.07, 99.12, 98.49, 98.69, 97.95, 97.3, 97.62, 97.14, 100.0, 100.0], "n": [1714, 800, 398, 383, 341, 222, 84, 35, 31, 31]}, "monthly": {"labels": ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], "fail_pct": [0.0, 0.31, 10.26, 0.24, 0.74, 0.43], "exc_pct": [99.38, 98.78, 88.46, 98.65, 98.21, 97.83], "n": [324, 980, 78, 1262, 950, 460]}, "day": {"labels": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], "fail_pct": [1.57, 0.3, 0.35, 0.31, 0.48, 0.0, 0.37], "n": [765, 668, 570, 655, 839, 286, 271]}, "gender": {"Boys": {"n": 0, "fail_pct": 0, "exc_pct": 0, "pass_pct": 0, "fail_n": 0, "exc_n": 0}, "Girls": {"n": 4054, "fail_n": 23, "exc_n": 3987, "vg_n": 44, "fail_pct": 0.57, "exc_pct": 98.35, "pass_pct": 99.43}}, "attend": {"In-Person": {"n": 0, "fail_pct": 0, "exc_pct": 0, "pass_pct": 0, "fail_n": 0, "exc_n": 0}, "Virtual": {"n": 4054, "fail_n": 23, "exc_n": 3987, "vg_n": 44, "fail_pct": 0.57, "exc_pct": 98.35, "pass_pct": 99.43}}, "shift_s": {"Morning": {"n": 0, "fail_pct": 0, "exc_pct": 0, "pass_pct": 0, "fail_n": 0, "exc_n": 0}, "Evening": {"n": 4054, "fail_n": 23, "exc_n": 3987, "vg_n": 44, "fail_pct": 0.57, "exc_pct": 98.35, "pass_pct": 99.43}}}, "Distance": {"n": 1393, "fail_n": 3, "exc_n": 1374, "vg_n": 16, "fail_pct": 0.22, "exc_pct": 98.64, "pass_pct": 99.78, "grade": {"Excellent": 1374, "Very Good": 16, "Failed": 3}, "branch": {"labels": ["Juz Amma", "Juz Amma+Tabarak", "Al-Fatiha Onwards", "An-Nas Onwards"], "fail_pct": [0.47, 0.0, 0.3, 0.0], "exc_pct": [99.06, 100.0, 98.65, 98.08], "n": [212, 100, 665, 416]}, "zone": {"labels": ["Distance"], "fail_pct": [0.22], "exc_pct": [98.64], "n": [1393]}, "nat": {"labels": ["Saudi", "Yemeni", "Other", "Syrian", "Sudanese", "Egyptian", "Nigerian", "Jordanian", "Chadian", "Pakistani"], "fail_pct": [0.3, 0.0, 0.0, 0.0, 1.25, 0.0, 0.0, 0.0, 0.0, 0.0], "exc_pct": [97.93, 99.12, 99.54, 100.0, 98.75, 100.0, 95.45, 100.0, 100.0, 100.0], "n": [675, 227, 217, 92, 80, 59, 22, 10, 6, 4]}, "monthly": {"labels": ["Dec"], "fail_pct": [0.22], "exc_pct": [98.64], "n": [1393]}, "day": {"labels": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], "fail_pct": [0.0, 0.32, 0.4, 0.0, 0.7, 0.0, 0.0], "n": [119, 317, 251, 331, 142, 96, 137]}, "gender": {"Boys": {"n": 0, "fail_pct": 0, "exc_pct": 0, "pass_pct": 0, "fail_n": 0, "exc_n": 0}, "Girls": {"n": 1393, "fail_n": 3, "exc_n": 1374, "vg_n": 16, "fail_pct": 0.22, "exc_pct": 98.64, "pass_pct": 99.78}}, "attend": {"In-Person": {"n": 0, "fail_pct": 0, "exc_pct": 0, "pass_pct": 0, "fail_n": 0, "exc_n": 0}, "Virtual": {"n": 1393, "fail_n": 3, "exc_n": 1374, "vg_n": 16, "fail_pct": 0.22, "exc_pct": 98.64, "pass_pct": 99.78}}, "shift_s": {"Morning": {"n": 373, "fail_n": 0, "exc_n": 369, "vg_n": 4, "fail_pct": 0.0, "exc_pct": 98.93, "pass_pct": 100.0}, "Evening": {"n": 1020, "fail_n": 3, "exc_n": 1005, "vg_n": 12, "fail_pct": 0.29, "exc_pct": 98.53, "pass_pct": 99.71}}}}, "gender": {"Boys": {"n": 13534, "fail_n": 395, "exc_n": 12114, "vg_n": 1025, "fail_pct": 2.92, "exc_pct": 89.51, "pass_pct": 97.08, "grade": {"Excellent": 12114, "Very Good": 1025, "Failed": 395}, "branch": {"labels": ["Juz Amma", "Juz Amma+Tabarak", "Al-Fatiha Onwards", "An-Nas Onwards"], "fail_pct": [1.89, 2.23, 2.36, 4.7], "exc_pct": [92.43, 91.46, 91.82, 83.66], "n": [3331, 1886, 4314, 4003]}, "zone": {"labels": ["Al-Rawdah", "Central", "East", "West", "South", "North"], "fail_pct": [11.14, 2.64, 2.81, 3.01, 1.29, 2.54], "exc_pct": [74.16, 86.12, 90.67, 89.21, 94.98, 93.12], "n": [925, 3293, 2851, 2224, 3965, 276]}, "nat": {"labels": ["Saudi", "Yemeni", "Other", "Syrian", "Egyptian", "Sudanese", "Indian", "Pakistani", "Chadian", "Nigerian"], "fail_pct": [2.49, 2.24, 3.34, 3.57, 2.68, 3.76, 5.38, 2.92, 7.23, 6.3], "exc_pct": [92.12, 90.83, 87.98, 86.95, 87.99, 89.91, 87.53, 87.59, 59.04, 81.1], "n": [4012, 3392, 1739, 1402, 1307, 585, 465, 274, 166, 127]}, "monthly": {"labels": ["May", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], "fail_pct": [0.0, 1.62, 3.29, 0.0, 2.71, 4.6, 3.56], "exc_pct": [100.0, 95.26, 86.24, 100.0, 94.81, 84.06, 85.88], "n": [15, 4560, 1490, 5, 887, 1349, 5228]}, "day": {"labels": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], "fail_pct": [1.37, 3.5, 2.47, 3.49, 4.15, 1.81, 2.08], "n": [1757, 2002, 2673, 2754, 2480, 1050, 818]}, "gender": {"Boys": {"n": 13534, "fail_n": 395, "exc_n": 12114, "vg_n": 1025, "fail_pct": 2.92, "exc_pct": 89.51, "pass_pct": 97.08}, "Girls": {"n": 0, "fail_pct": 0, "exc_pct": 0, "pass_pct": 0, "fail_n": 0, "exc_n": 0}}, "attend": {"In-Person": {"n": 13524, "fail_n": 395, "exc_n": 12108, "vg_n": 1021, "fail_pct": 2.92, "exc_pct": 89.53, "pass_pct": 97.08}, "Virtual": {"n": 10, "fail_n": 0, "exc_n": 6, "vg_n": 4, "fail_pct": 0.0, "exc_pct": 60.0, "pass_pct": 100.0}}, "shift_s": {"Morning": {"n": 300, "fail_n": 17, "exc_n": 240, "vg_n": 43, "fail_pct": 5.67, "exc_pct": 80.0, "pass_pct": 94.33}, "Evening": {"n": 13234, "fail_n": 378, "exc_n": 11874, "vg_n": 982, "fail_pct": 2.86, "exc_pct": 89.72, "pass_pct": 97.14}}}, "Girls": {"n": 24958, "fail_n": 217, "exc_n": 24277, "vg_n": 464, "fail_pct": 0.87, "exc_pct": 97.27, "pass_pct": 99.13, "grade": {"Excellent": 24277, "Very Good": 464, "Failed": 217}, "branch": {"labels": ["Juz Amma", "Juz Amma+Tabarak", "Al-Fatiha Onwards", "An-Nas Onwards"], "fail_pct": [0.38, 0.62, 1.25, 0.86], "exc_pct": [98.06, 97.84, 97.05, 96.72], "n": [6798, 1298, 9573, 7289]}, "zone": {"labels": ["Al-Rawdah", "Central", "East", "West", "South", "North", "E-Learning", "Distance"], "fail_pct": [0.84, 1.24, 0.85, 0.97, 1.09, 0.49, 0.57, 0.22], "exc_pct": [97.34, 96.05, 97.04, 97.06, 96.85, 98.03, 98.35, 98.64], "n": [3084, 3064, 2706, 4111, 4418, 2030, 4054, 1393]}, "nat": {"labels": ["Saudi", "Yemeni", "Other", "Egyptian", "Syrian", "Sudanese", "Chadian", "Nigerian", "Jordanian", "Pakistani"], "fail_pct": [0.79, 0.97, 0.94, 0.97, 0.75, 0.87, 2.32, 0.6, 0.66, 0.43], "exc_pct": [97.03, 97.61, 97.13, 98.06, 97.14, 97.53, 95.07, 95.52, 98.01, 98.71], "n": [9894, 5054, 2649, 2058, 1990, 1944, 345, 335, 301, 233]}, "monthly": {"labels": ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], "fail_pct": [0.0, 1.66, 7.41, 0.47, 1.04, 0.55], "exc_pct": [98.67, 97.1, 90.38, 98.22, 96.85, 97.33], "n": [902, 2584, 499, 4220, 5009, 11744]}, "day": {"labels": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], "fail_pct": [1.05, 0.66, 0.88, 0.89, 0.95, 0.09, 1.26], "n": [4173, 5034, 4217, 5374, 3271, 1060, 1829]}, "gender": {"Boys": {"n": 0, "fail_pct": 0, "exc_pct": 0, "pass_pct": 0, "fail_n": 0, "exc_n": 0}, "Girls": {"n": 24958, "fail_n": 217, "exc_n": 24277, "vg_n": 464, "fail_pct": 0.87, "exc_pct": 97.27, "pass_pct": 99.13}}, "attend": {"In-Person": {"n": 19511, "fail_n": 191, "exc_n": 18916, "vg_n": 404, "fail_pct": 0.98, "exc_pct": 96.95, "pass_pct": 99.02}, "Virtual": {"n": 5447, "fail_n": 26, "exc_n": 5361, "vg_n": 60, "fail_pct": 0.48, "exc_pct": 98.42, "pass_pct": 99.52}}, "shift_s": {"Morning": {"n": 5511, "fail_n": 48, "exc_n": 5392, "vg_n": 71, "fail_pct": 0.87, "exc_pct": 97.84, "pass_pct": 99.13}, "Evening": {"n": 19447, "fail_n": 169, "exc_n": 18885, "vg_n": 393, "fail_pct": 0.87, "exc_pct": 97.11, "pass_pct": 99.13}}}}, "attend": {"In-Person": {"n": 33035, "fail_n": 586, "exc_n": 31024, "vg_n": 1425, "fail_pct": 1.77, "exc_pct": 93.91, "pass_pct": 98.23, "grade": {"Excellent": 31024, "Very Good": 1425, "Failed": 586}, "branch": {"labels": ["Juz Amma", "Juz Amma+Tabarak", "Al-Fatiha Onwards", "An-Nas Onwards"], "fail_pct": [0.92, 1.61, 1.83, 2.61], "exc_pct": [96.03, 93.72, 94.76, 90.87], "n": [9525, 2979, 11013, 9518]}, "zone": {"labels": ["Al-Rawdah", "Central", "East", "West", "South", "North"], "fail_pct": [3.23, 1.97, 1.85, 1.69, 1.18, 0.74], "exc_pct": [92.07, 90.91, 93.77, 94.3, 95.97, 97.44], "n": [3999, 6357, 5557, 6335, 8383, 2306]}, "nat": {"labels": ["Saudi", "Yemeni", "Other", "Syrian", "Egyptian", "Sudanese", "Indian", "Chadian", "Pakistani", "Nigerian"], "fail_pct": [1.45, 1.64, 2.04, 2.08, 1.79, 1.74, 4.14, 4.22, 1.93, 2.81], "exc_pct": [95.12, 94.31, 92.77, 92.4, 93.49, 95.11, 89.74, 82.07, 92.29, 89.89], "n": [11514, 7417, 3829, 3078, 2905, 2066, 604, 474, 467, 356]}, "monthly": {"labels": ["May", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], "fail_pct": [0.0, 1.44, 2.89, 6.81, 1.07, 1.98, 1.63], "exc_pct": [100.0, 95.6, 91.44, 90.85, 97.3, 93.42, 93.24], "n": [15, 5138, 3084, 426, 3845, 5408, 15119]}, "day": {"labels": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], "fail_pct": [1.11, 1.65, 1.65, 1.99, 2.7, 1.16, 1.74], "n": [5042, 6048, 6066, 7142, 4770, 1728, 2239]}, "gender": {"Boys": {"n": 13524, "fail_n": 395, "exc_n": 12108, "vg_n": 1021, "fail_pct": 2.92, "exc_pct": 89.53, "pass_pct": 97.08}, "Girls": {"n": 19511, "fail_n": 191, "exc_n": 18916, "vg_n": 404, "fail_pct": 0.98, "exc_pct": 96.95, "pass_pct": 99.02}}, "attend": {"In-Person": {"n": 33035, "fail_n": 586, "exc_n": 31024, "vg_n": 1425, "fail_pct": 1.77, "exc_pct": 93.91, "pass_pct": 98.23}, "Virtual": {"n": 0, "fail_pct": 0, "exc_pct": 0, "pass_pct": 0, "fail_n": 0, "exc_n": 0}}, "shift_s": {"Morning": {"n": 5438, "fail_n": 65, "exc_n": 5263, "vg_n": 110, "fail_pct": 1.2, "exc_pct": 96.78, "pass_pct": 98.8}, "Evening": {"n": 27597, "fail_n": 521, "exc_n": 25761, "vg_n": 1315, "fail_pct": 1.89, "exc_pct": 93.35, "pass_pct": 98.11}}}, "Virtual": {"n": 5457, "fail_n": 26, "exc_n": 5367, "vg_n": 64, "fail_pct": 0.48, "exc_pct": 98.35, "pass_pct": 99.52, "grade": {"Excellent": 5367, "Very Good": 64, "Failed": 26}, "branch": {"labels": ["Juz Amma", "Juz Amma+Tabarak", "Al-Fatiha Onwards", "An-Nas Onwards"], "fail_pct": [0.17, 0.98, 0.7, 0.17], "exc_pct": [99.01, 99.02, 97.98, 98.65], "n": [604, 205, 2874, 1774]}, "zone": {"labels": ["Al-Rawdah", "E-Learning", "Distance"], "fail_pct": [0.0, 0.57, 0.22], "exc_pct": [60.0, 98.35, 98.64], "n": [10, 4054, 1393]}, "nat": {"labels": ["Saudi", "Yemeni", "Other", "Sudanese", "Egyptian", "Syrian", "Nigerian", "Jordanian", "Pakistani", "Chadian"], "fail_pct": [0.46, 0.29, 0.89, 0.65, 0.65, 0.32, 0.0, 0.0, 0.0, 0.0], "exc_pct": [97.99, 99.03, 98.57, 98.7, 98.26, 98.09, 97.17, 100.0, 97.5, 100.0], "n": [2392, 1029, 559, 463, 460, 314, 106, 41, 40, 37]}, "monthly": {"labels": ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], "fail_pct": [0.0, 0.3, 10.26, 0.24, 0.74, 0.27], "exc_pct": [99.38, 98.38, 88.46, 98.65, 98.21, 98.43], "n": [324, 990, 78, 1262, 950, 1853]}, "day": {"labels": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], "fail_pct": [1.35, 0.3, 0.36, 0.2, 0.51, 0.0, 0.25], "n": [888, 988, 824, 986, 981, 382, 408]}, "gender": {"Boys": {"n": 10, "fail_n": 0, "exc_n": 6, "vg_n": 4, "fail_pct": 0.0, "exc_pct": 60.0, "pass_pct": 100.0}, "Girls": {"n": 5447, "fail_n": 26, "exc_n": 5361, "vg_n": 60, "fail_pct": 0.48, "exc_pct": 98.42, "pass_pct": 99.52}}, "attend": {"In-Person": {"n": 0, "fail_pct": 0, "exc_pct": 0, "pass_pct": 0, "fail_n": 0, "exc_n": 0}, "Virtual": {"n": 5457, "fail_n": 26, "exc_n": 5367, "vg_n": 64, "fail_pct": 0.48, "exc_pct": 98.35, "pass_pct": 99.52}}, "shift_s": {"Morning": {"n": 373, "fail_n": 0, "exc_n": 369, "vg_n": 4, "fail_pct": 0.0, "exc_pct": 98.93, "pass_pct": 100.0}, "Evening": {"n": 5084, "fail_n": 26, "exc_n": 4998, "vg_n": 60, "fail_pct": 0.51, "exc_pct": 98.31, "pass_pct": 99.49}}}}, "shift": {"Morning": {"n": 5811, "fail_n": 65, "exc_n": 5632, "vg_n": 114, "fail_pct": 1.12, "exc_pct": 96.92, "pass_pct": 98.88, "grade": {"Excellent": 5632, "Very Good": 114, "Failed": 65}, "branch": {"labels": ["Juz Amma", "Juz Amma+Tabarak", "Al-Fatiha Onwards", "An-Nas Onwards"], "fail_pct": [0.56, 1.09, 1.08, 1.45], "exc_pct": [98.53, 97.46, 97.34, 95.45], "n": [887, 276, 2780, 1868]}, "zone": {"labels": ["Al-Rawdah", "Central", "East", "West", "South", "North", "Distance"], "fail_pct": [0.65, 2.53, 0.73, 1.6, 0.92, 0.21, 0.0], "exc_pct": [98.04, 90.82, 98.69, 97.61, 98.15, 97.9, 98.93], "n": [1224, 948, 686, 1128, 975, 477, 373]}, "nat": {"labels": ["Saudi", "Yemeni", "Other", "Egyptian", "Sudanese", "Syrian", "Indian", "Nigerian", "Chadian", "Jordanian"], "fail_pct": [0.83, 1.08, 1.52, 1.24, 0.88, 0.69, 2.72, 2.94, 3.73, 0.0], "exc_pct": [97.83, 97.85, 94.75, 98.14, 96.7, 98.62, 91.16, 88.24, 96.27, 99.24], "n": [1934, 1115, 724, 484, 455, 434, 147, 136, 134, 131]}, "monthly": {"labels": ["Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], "fail_pct": [0.0, 0.73, 8.97, 0.63, 1.77, 0.89], "exc_pct": [98.8, 97.62, 87.18, 98.41, 96.22, 96.92], "n": [167, 546, 78, 630, 1242, 3148]}, "day": {"labels": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], "fail_pct": [0.38, 0.99, 0.51, 1.75, 1.87, 0.0, 1.83], "n": [1052, 1114, 982, 1372, 750, 159, 382]}, "gender": {"Boys": {"n": 300, "fail_n": 17, "exc_n": 240, "vg_n": 43, "fail_pct": 5.67, "exc_pct": 80.0, "pass_pct": 94.33}, "Girls": {"n": 5511, "fail_n": 48, "exc_n": 5392, "vg_n": 71, "fail_pct": 0.87, "exc_pct": 97.84, "pass_pct": 99.13}}, "attend": {"In-Person": {"n": 5438, "fail_n": 65, "exc_n": 5263, "vg_n": 110, "fail_pct": 1.2, "exc_pct": 96.78, "pass_pct": 98.8}, "Virtual": {"n": 373, "fail_n": 0, "exc_n": 369, "vg_n": 4, "fail_pct": 0.0, "exc_pct": 98.93, "pass_pct": 100.0}}, "shift_s": {"Morning": {"n": 5811, "fail_n": 65, "exc_n": 5632, "vg_n": 114, "fail_pct": 1.12, "exc_pct": 96.92, "pass_pct": 98.88}, "Evening": {"n": 0, "fail_pct": 0, "exc_pct": 0, "pass_pct": 0, "fail_n": 0, "exc_n": 0}}}, "Evening": {"n": 32681, "fail_n": 547, "exc_n": 30759, "vg_n": 1375, "fail_pct": 1.67, "exc_pct": 94.12, "pass_pct": 98.33, "grade": {"Excellent": 30759, "Very Good": 1375, "Failed": 547}, "branch": {"labels": ["Juz Amma", "Juz Amma+Tabarak", "Al-Fatiha Onwards", "An-Nas Onwards"], "fail_pct": [0.91, 1.62, 1.73, 2.38], "exc_pct": [95.99, 93.74, 94.95, 91.43], "n": [9242, 2908, 11107, 9424]}, "zone": {"labels": ["Al-Rawdah", "Central", "East", "West", "South", "North", "E-Learning", "Distance"], "fail_pct": [4.34, 1.87, 2.01, 1.71, 1.21, 0.87, 0.57, 0.29], "exc_pct": [89.34, 90.92, 93.08, 93.59, 95.68, 97.32, 98.35, 98.53], "n": [2785, 5409, 4871, 5207, 7408, 1829, 4054, 1020]}, "nat": {"labels": ["Saudi", "Yemeni", "Other", "Syrian", "Egyptian", "Sudanese", "Indian", "Pakistani", "Chadian", "Nigerian"], "fail_pct": [1.35, 1.54, 1.97, 2.1, 1.7, 1.69, 4.44, 2.31, 3.98, 1.84], "exc_pct": [95.26, 94.43, 93.26, 92.09, 93.47, 95.56, 89.64, 93.08, 78.78, 92.94], "n": [11972, 7331, 3664, 2958, 2881, 2074, 473, 390, 377, 326]}, "monthly": {"labels": ["May", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], "fail_pct": [0.0, 1.4, 2.49, 7.04, 0.89, 1.8, 1.61], "exc_pct": [100.0, 95.73, 92.43, 91.08, 97.52, 93.63, 93.1], "n": [15, 5295, 3528, 426, 4477, 5116, 13824]}, "day": {"labels": ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"], "fail_pct": [1.31, 1.55, 1.66, 1.78, 2.4, 1.03, 1.46], "n": [4878, 5922, 5908, 6756, 5001, 1951, 2265]}, "gender": {"Boys": {"n": 13234, "fail_n": 378, "exc_n": 11874, "vg_n": 982, "fail_pct": 2.86, "exc_pct": 89.72, "pass_pct": 97.14}, "Girls": {"n": 19447, "fail_n": 169, "exc_n": 18885, "vg_n": 393, "fail_pct": 0.87, "exc_pct": 97.11, "pass_pct": 99.13}}, "attend": {"In-Person": {"n": 27597, "fail_n": 521, "exc_n": 25761, "vg_n": 1315, "fail_pct": 1.89, "exc_pct": 93.35, "pass_pct": 98.11}, "Virtual": {"n": 5084, "fail_n": 26, "exc_n": 4998, "vg_n": 60, "fail_pct": 0.51, "exc_pct": 98.31, "pass_pct": 99.49}}, "shift_s": {"Morning": {"n": 0, "fail_pct": 0, "exc_pct": 0, "pass_pct": 0, "fail_n": 0, "exc_n": 0}, "Evening": {"n": 32681, "fail_n": 547, "exc_n": 30759, "vg_n": 1375, "fail_pct": 1.67, "exc_pct": 94.12, "pass_pct": 98.33}}}}, "meta": {"classes_total": 791, "nations": 129}, "clusters": [{"name": "Tier 1 — High Performing", "color": "#2B7E67", "circles": 2, "fail_pct": 0.61, "avg_size": 1056, "nat_div": 24.5}, {"name": "Tier 2 — Above Average", "color": "#86B3A8", "circles": 243, "fail_pct": 0.61, "avg_size": 15, "nat_div": 3.4}, {"name": "Tier 3 — Average", "color": "#AF967A", "circles": 338, "fail_pct": 1.11, "avg_size": 52, "nat_div": 6.8}, {"name": "Tier 4 — Below Average", "color": "#E67E22", "circles": 93, "fail_pct": 1.38, "avg_size": 149, "nat_div": 13.1}, {"name": "Tier 5 — Critical", "color": "#C0392B", "circles": 43, "fail_pct": 16.52, "avg_size": 27, "nat_div": 4.4}], "models": [{"model": "Logistic Regression", "accuracy": 70.1, "recall": 73.8, "f1": 7.3, "auc": 79.2}, {"model": "Decision Tree", "accuracy": 76.4, "recall": 75.4, "f1": 9.2, "auc": 78.1}, {"model": "Random Forest", "accuracy": 79.3, "recall": 77.9, "f1": 10.7, "auc": 85.9}], "features": {"labels": ["Full Khatma", "An-Nas Onwards", "Nat: Chadian", "Nat: Indian", "Class Size", "Virtual", "Juz Amma", "Morning Shift", "E-Learning", "Nat Diversity"], "values": [8.9, 7.1, 6.3, 5.8, 5.2, 4.8, 4.1, 3.8, 3.4, 3.1]}};
+
+const CROSS = {"zone__gender": {"Al-Rawdah__Boys": {"n": 925, "fail_n": 103, "exc_n": 686, "vg_n": 136, "fail_pct": 11.14, "exc_pct": 74.16, "pass_pct": 88.86}, "Al-Rawdah__Girls": {"n": 3084, "fail_n": 26, "exc_n": 3002, "vg_n": 56, "fail_pct": 0.84, "exc_pct": 97.34, "pass_pct": 99.16}, "Central__Boys": {"n": 3293, "fail_n": 87, "exc_n": 2836, "vg_n": 370, "fail_pct": 2.64, "exc_pct": 86.12, "pass_pct": 97.36}, "Central__Girls": {"n": 3064, "fail_n": 38, "exc_n": 2943, "vg_n": 83, "fail_pct": 1.24, "exc_pct": 96.05, "pass_pct": 98.76}, "East__Boys": {"n": 2851, "fail_n": 80, "exc_n": 2585, "vg_n": 186, "fail_pct": 2.81, "exc_pct": 90.67, "pass_pct": 97.19}, "East__Girls": {"n": 2706, "fail_n": 23, "exc_n": 2626, "vg_n": 57, "fail_pct": 0.85, "exc_pct": 97.04, "pass_pct": 99.15}, "West__Boys": {"n": 2224, "fail_n": 67, "exc_n": 1984, "vg_n": 173, "fail_pct": 3.01, "exc_pct": 89.21, "pass_pct": 96.99}, "West__Girls": {"n": 4111, "fail_n": 40, "exc_n": 3990, "vg_n": 81, "fail_pct": 0.97, "exc_pct": 97.06, "pass_pct": 99.03}, "South__Boys": {"n": 3965, "fail_n": 51, "exc_n": 3766, "vg_n": 148, "fail_pct": 1.29, "exc_pct": 94.98, "pass_pct": 98.71}, "South__Girls": {"n": 4418, "fail_n": 48, "exc_n": 4279, "vg_n": 91, "fail_pct": 1.09, "exc_pct": 96.85, "pass_pct": 98.91}, "North__Boys": {"n": 276, "fail_n": 7, "exc_n": 257, "vg_n": 12, "fail_pct": 2.54, "exc_pct": 93.12, "pass_pct": 97.46}, "North__Girls": {"n": 2030, "fail_n": 10, "exc_n": 1990, "vg_n": 30, "fail_pct": 0.49, "exc_pct": 98.03, "pass_pct": 99.51}, "E-Learning__Girls": {"n": 4054, "fail_n": 23, "exc_n": 3987, "vg_n": 44, "fail_pct": 0.57, "exc_pct": 98.35, "pass_pct": 99.43}, "Distance__Girls": {"n": 1393, "fail_n": 3, "exc_n": 1374, "vg_n": 16, "fail_pct": 0.22, "exc_pct": 98.64, "pass_pct": 99.78}}, "zone__attend": {"Al-Rawdah__In-Person": {"n": 3999, "fail_n": 129, "exc_n": 3682, "vg_n": 188, "fail_pct": 3.23, "exc_pct": 92.07, "pass_pct": 96.77}, "Al-Rawdah__Virtual": {"n": 10, "fail_n": 0, "exc_n": 6, "vg_n": 4, "fail_pct": 0.0, "exc_pct": 60.0, "pass_pct": 100.0}, "Central__In-Person": {"n": 6357, "fail_n": 125, "exc_n": 5779, "vg_n": 453, "fail_pct": 1.97, "exc_pct": 90.91, "pass_pct": 98.03}, "East__In-Person": {"n": 5557, "fail_n": 103, "exc_n": 5211, "vg_n": 243, "fail_pct": 1.85, "exc_pct": 93.77, "pass_pct": 98.15}, "West__In-Person": {"n": 6335, "fail_n": 107, "exc_n": 5974, "vg_n": 254, "fail_pct": 1.69, "exc_pct": 94.3, "pass_pct": 98.31}, "South__In-Person": {"n": 8383, "fail_n": 99, "exc_n": 8045, "vg_n": 239, "fail_pct": 1.18, "exc_pct": 95.97, "pass_pct": 98.82}, "North__In-Person": {"n": 2306, "fail_n": 17, "exc_n": 2247, "vg_n": 42, "fail_pct": 0.74, "exc_pct": 97.44, "pass_pct": 99.26}, "E-Learning__Virtual": {"n": 4054, "fail_n": 23, "exc_n": 3987, "vg_n": 44, "fail_pct": 0.57, "exc_pct": 98.35, "pass_pct": 99.43}, "Distance__Virtual": {"n": 1393, "fail_n": 3, "exc_n": 1374, "vg_n": 16, "fail_pct": 0.22, "exc_pct": 98.64, "pass_pct": 99.78}}, "zone__shift": {"Al-Rawdah__Morning": {"n": 1224, "fail_n": 8, "exc_n": 1200, "vg_n": 16, "fail_pct": 0.65, "exc_pct": 98.04, "pass_pct": 99.35}, "Al-Rawdah__Evening": {"n": 2785, "fail_n": 121, "exc_n": 2488, "vg_n": 176, "fail_pct": 4.34, "exc_pct": 89.34, "pass_pct": 95.66}, "Central__Morning": {"n": 948, "fail_n": 24, "exc_n": 861, "vg_n": 63, "fail_pct": 2.53, "exc_pct": 90.82, "pass_pct": 97.47}, "Central__Evening": {"n": 5409, "fail_n": 101, "exc_n": 4918, "vg_n": 390, "fail_pct": 1.87, "exc_pct": 90.92, "pass_pct": 98.13}, "East__Morning": {"n": 686, "fail_n": 5, "exc_n": 677, "vg_n": 4, "fail_pct": 0.73, "exc_pct": 98.69, "pass_pct": 99.27}, "East__Evening": {"n": 4871, "fail_n": 98, "exc_n": 4534, "vg_n": 239, "fail_pct": 2.01, "exc_pct": 93.08, "pass_pct": 97.99}, "West__Morning": {"n": 1128, "fail_n": 18, "exc_n": 1101, "vg_n": 9, "fail_pct": 1.6, "exc_pct": 97.61, "pass_pct": 98.4}, "West__Evening": {"n": 5207, "fail_n": 89, "exc_n": 4873, "vg_n": 245, "fail_pct": 1.71, "exc_pct": 93.59, "pass_pct": 98.29}, "South__Morning": {"n": 975, "fail_n": 9, "exc_n": 957, "vg_n": 9, "fail_pct": 0.92, "exc_pct": 98.15, "pass_pct": 99.08}, "South__Evening": {"n": 7408, "fail_n": 90, "exc_n": 7088, "vg_n": 230, "fail_pct": 1.21, "exc_pct": 95.68, "pass_pct": 98.79}, "North__Morning": {"n": 477, "fail_n": 1, "exc_n": 467, "vg_n": 9, "fail_pct": 0.21, "exc_pct": 97.9, "pass_pct": 99.79}, "North__Evening": {"n": 1829, "fail_n": 16, "exc_n": 1780, "vg_n": 33, "fail_pct": 0.87, "exc_pct": 97.32, "pass_pct": 99.13}, "E-Learning__Evening": {"n": 4054, "fail_n": 23, "exc_n": 3987, "vg_n": 44, "fail_pct": 0.57, "exc_pct": 98.35, "pass_pct": 99.43}, "Distance__Morning": {"n": 373, "fail_n": 0, "exc_n": 369, "vg_n": 4, "fail_pct": 0.0, "exc_pct": 98.93, "pass_pct": 100.0}, "Distance__Evening": {"n": 1020, "fail_n": 3, "exc_n": 1005, "vg_n": 12, "fail_pct": 0.29, "exc_pct": 98.53, "pass_pct": 99.71}}, "gender__attend": {"Boys__In-Person": {"n": 13524, "fail_n": 395, "exc_n": 12108, "vg_n": 1021, "fail_pct": 2.92, "exc_pct": 89.53, "pass_pct": 97.08}, "Boys__Virtual": {"n": 10, "fail_n": 0, "exc_n": 6, "vg_n": 4, "fail_pct": 0.0, "exc_pct": 60.0, "pass_pct": 100.0}, "Girls__In-Person": {"n": 19511, "fail_n": 191, "exc_n": 18916, "vg_n": 404, "fail_pct": 0.98, "exc_pct": 96.95, "pass_pct": 99.02}, "Girls__Virtual": {"n": 5447, "fail_n": 26, "exc_n": 5361, "vg_n": 60, "fail_pct": 0.48, "exc_pct": 98.42, "pass_pct": 99.52}}, "gender__shift": {"Boys__Morning": {"n": 300, "fail_n": 17, "exc_n": 240, "vg_n": 43, "fail_pct": 5.67, "exc_pct": 80.0, "pass_pct": 94.33}, "Boys__Evening": {"n": 13234, "fail_n": 378, "exc_n": 11874, "vg_n": 982, "fail_pct": 2.86, "exc_pct": 89.72, "pass_pct": 97.14}, "Girls__Morning": {"n": 5511, "fail_n": 48, "exc_n": 5392, "vg_n": 71, "fail_pct": 0.87, "exc_pct": 97.84, "pass_pct": 99.13}, "Girls__Evening": {"n": 19447, "fail_n": 169, "exc_n": 18885, "vg_n": 393, "fail_pct": 0.87, "exc_pct": 97.11, "pass_pct": 99.13}}, "attend__shift": {"In-Person__Morning": {"n": 5438, "fail_n": 65, "exc_n": 5263, "vg_n": 110, "fail_pct": 1.2, "exc_pct": 96.78, "pass_pct": 98.8}, "In-Person__Evening": {"n": 27597, "fail_n": 521, "exc_n": 25761, "vg_n": 1315, "fail_pct": 1.89, "exc_pct": 93.35, "pass_pct": 98.11}, "Virtual__Morning": {"n": 373, "fail_n": 0, "exc_n": 369, "vg_n": 4, "fail_pct": 0.0, "exc_pct": 98.93, "pass_pct": 100.0}, "Virtual__Evening": {"n": 5084, "fail_n": 26, "exc_n": 4998, "vg_n": 60, "fail_pct": 0.51, "exc_pct": 98.31, "pass_pct": 99.49}}, "zone__gender__attend": {"Al-Rawdah__Boys__In-Person": {"n": 915, "fail_n": 103, "exc_n": 680, "vg_n": 132, "fail_pct": 11.26, "exc_pct": 74.32, "pass_pct": 88.74}, "Al-Rawdah__Boys__Virtual": {"n": 10, "fail_n": 0, "exc_n": 6, "vg_n": 4, "fail_pct": 0.0, "exc_pct": 60.0, "pass_pct": 100.0}, "Al-Rawdah__Girls__In-Person": {"n": 3084, "fail_n": 26, "exc_n": 3002, "vg_n": 56, "fail_pct": 0.84, "exc_pct": 97.34, "pass_pct": 99.16}, "Central__Boys__In-Person": {"n": 3293, "fail_n": 87, "exc_n": 2836, "vg_n": 370, "fail_pct": 2.64, "exc_pct": 86.12, "pass_pct": 97.36}, "Central__Girls__In-Person": {"n": 3064, "fail_n": 38, "exc_n": 2943, "vg_n": 83, "fail_pct": 1.24, "exc_pct": 96.05, "pass_pct": 98.76}, "East__Boys__In-Person": {"n": 2851, "fail_n": 80, "exc_n": 2585, "vg_n": 186, "fail_pct": 2.81, "exc_pct": 90.67, "pass_pct": 97.19}, "East__Girls__In-Person": {"n": 2706, "fail_n": 23, "exc_n": 2626, "vg_n": 57, "fail_pct": 0.85, "exc_pct": 97.04, "pass_pct": 99.15}, "West__Boys__In-Person": {"n": 2224, "fail_n": 67, "exc_n": 1984, "vg_n": 173, "fail_pct": 3.01, "exc_pct": 89.21, "pass_pct": 96.99}, "West__Girls__In-Person": {"n": 4111, "fail_n": 40, "exc_n": 3990, "vg_n": 81, "fail_pct": 0.97, "exc_pct": 97.06, "pass_pct": 99.03}, "South__Boys__In-Person": {"n": 3965, "fail_n": 51, "exc_n": 3766, "vg_n": 148, "fail_pct": 1.29, "exc_pct": 94.98, "pass_pct": 98.71}, "South__Girls__In-Person": {"n": 4418, "fail_n": 48, "exc_n": 4279, "vg_n": 91, "fail_pct": 1.09, "exc_pct": 96.85, "pass_pct": 98.91}, "North__Boys__In-Person": {"n": 276, "fail_n": 7, "exc_n": 257, "vg_n": 12, "fail_pct": 2.54, "exc_pct": 93.12, "pass_pct": 97.46}, "North__Girls__In-Person": {"n": 2030, "fail_n": 10, "exc_n": 1990, "vg_n": 30, "fail_pct": 0.49, "exc_pct": 98.03, "pass_pct": 99.51}, "E-Learning__Girls__Virtual": {"n": 4054, "fail_n": 23, "exc_n": 3987, "vg_n": 44, "fail_pct": 0.57, "exc_pct": 98.35, "pass_pct": 99.43}, "Distance__Girls__Virtual": {"n": 1393, "fail_n": 3, "exc_n": 1374, "vg_n": 16, "fail_pct": 0.22, "exc_pct": 98.64, "pass_pct": 99.78}}, "zone__gender__shift": {"Al-Rawdah__Boys__Evening": {"n": 925, "fail_n": 103, "exc_n": 686, "vg_n": 136, "fail_pct": 11.14, "exc_pct": 74.16, "pass_pct": 88.86}, "Al-Rawdah__Girls__Morning": {"n": 1224, "fail_n": 8, "exc_n": 1200, "vg_n": 16, "fail_pct": 0.65, "exc_pct": 98.04, "pass_pct": 99.35}, "Al-Rawdah__Girls__Evening": {"n": 1860, "fail_n": 18, "exc_n": 1802, "vg_n": 40, "fail_pct": 0.97, "exc_pct": 96.88, "pass_pct": 99.03}, "Central__Boys__Morning": {"n": 300, "fail_n": 17, "exc_n": 240, "vg_n": 43, "fail_pct": 5.67, "exc_pct": 80.0, "pass_pct": 94.33}, "Central__Boys__Evening": {"n": 2993, "fail_n": 70, "exc_n": 2596, "vg_n": 327, "fail_pct": 2.34, "exc_pct": 86.74, "pass_pct": 97.66}, "Central__Girls__Morning": {"n": 648, "fail_n": 7, "exc_n": 621, "vg_n": 20, "fail_pct": 1.08, "exc_pct": 95.83, "pass_pct": 98.92}, "Central__Girls__Evening": {"n": 2416, "fail_n": 31, "exc_n": 2322, "vg_n": 63, "fail_pct": 1.28, "exc_pct": 96.11, "pass_pct": 98.72}, "East__Boys__Evening": {"n": 2851, "fail_n": 80, "exc_n": 2585, "vg_n": 186, "fail_pct": 2.81, "exc_pct": 90.67, "pass_pct": 97.19}, "East__Girls__Morning": {"n": 686, "fail_n": 5, "exc_n": 677, "vg_n": 4, "fail_pct": 0.73, "exc_pct": 98.69, "pass_pct": 99.27}, "East__Girls__Evening": {"n": 2020, "fail_n": 18, "exc_n": 1949, "vg_n": 53, "fail_pct": 0.89, "exc_pct": 96.49, "pass_pct": 99.11}, "West__Boys__Evening": {"n": 2224, "fail_n": 67, "exc_n": 1984, "vg_n": 173, "fail_pct": 3.01, "exc_pct": 89.21, "pass_pct": 96.99}, "West__Girls__Morning": {"n": 1128, "fail_n": 18, "exc_n": 1101, "vg_n": 9, "fail_pct": 1.6, "exc_pct": 97.61, "pass_pct": 98.4}, "West__Girls__Evening": {"n": 2983, "fail_n": 22, "exc_n": 2889, "vg_n": 72, "fail_pct": 0.74, "exc_pct": 96.85, "pass_pct": 99.26}, "South__Boys__Evening": {"n": 3965, "fail_n": 51, "exc_n": 3766, "vg_n": 148, "fail_pct": 1.29, "exc_pct": 94.98, "pass_pct": 98.71}, "South__Girls__Morning": {"n": 975, "fail_n": 9, "exc_n": 957, "vg_n": 9, "fail_pct": 0.92, "exc_pct": 98.15, "pass_pct": 99.08}, "South__Girls__Evening": {"n": 3443, "fail_n": 39, "exc_n": 3322, "vg_n": 82, "fail_pct": 1.13, "exc_pct": 96.49, "pass_pct": 98.87}, "North__Boys__Evening": {"n": 276, "fail_n": 7, "exc_n": 257, "vg_n": 12, "fail_pct": 2.54, "exc_pct": 93.12, "pass_pct": 97.46}, "North__Girls__Morning": {"n": 477, "fail_n": 1, "exc_n": 467, "vg_n": 9, "fail_pct": 0.21, "exc_pct": 97.9, "pass_pct": 99.79}, "North__Girls__Evening": {"n": 1553, "fail_n": 9, "exc_n": 1523, "vg_n": 21, "fail_pct": 0.58, "exc_pct": 98.07, "pass_pct": 99.42}, "E-Learning__Girls__Evening": {"n": 4054, "fail_n": 23, "exc_n": 3987, "vg_n": 44, "fail_pct": 0.57, "exc_pct": 98.35, "pass_pct": 99.43}, "Distance__Girls__Morning": {"n": 373, "fail_n": 0, "exc_n": 369, "vg_n": 4, "fail_pct": 0.0, "exc_pct": 98.93, "pass_pct": 100.0}, "Distance__Girls__Evening": {"n": 1020, "fail_n": 3, "exc_n": 1005, "vg_n": 12, "fail_pct": 0.29, "exc_pct": 98.53, "pass_pct": 99.71}}, "zone__attend__shift": {"Al-Rawdah__In-Person__Morning": {"n": 1224, "fail_n": 8, "exc_n": 1200, "vg_n": 16, "fail_pct": 0.65, "exc_pct": 98.04, "pass_pct": 99.35}, "Al-Rawdah__In-Person__Evening": {"n": 2775, "fail_n": 121, "exc_n": 2482, "vg_n": 172, "fail_pct": 4.36, "exc_pct": 89.44, "pass_pct": 95.64}, "Al-Rawdah__Virtual__Evening": {"n": 10, "fail_n": 0, "exc_n": 6, "vg_n": 4, "fail_pct": 0.0, "exc_pct": 60.0, "pass_pct": 100.0}, "Central__In-Person__Morning": {"n": 948, "fail_n": 24, "exc_n": 861, "vg_n": 63, "fail_pct": 2.53, "exc_pct": 90.82, "pass_pct": 97.47}, "Central__In-Person__Evening": {"n": 5409, "fail_n": 101, "exc_n": 4918, "vg_n": 390, "fail_pct": 1.87, "exc_pct": 90.92, "pass_pct": 98.13}, "East__In-Person__Morning": {"n": 686, "fail_n": 5, "exc_n": 677, "vg_n": 4, "fail_pct": 0.73, "exc_pct": 98.69, "pass_pct": 99.27}, "East__In-Person__Evening": {"n": 4871, "fail_n": 98, "exc_n": 4534, "vg_n": 239, "fail_pct": 2.01, "exc_pct": 93.08, "pass_pct": 97.99}, "West__In-Person__Morning": {"n": 1128, "fail_n": 18, "exc_n": 1101, "vg_n": 9, "fail_pct": 1.6, "exc_pct": 97.61, "pass_pct": 98.4}, "West__In-Person__Evening": {"n": 5207, "fail_n": 89, "exc_n": 4873, "vg_n": 245, "fail_pct": 1.71, "exc_pct": 93.59, "pass_pct": 98.29}, "South__In-Person__Morning": {"n": 975, "fail_n": 9, "exc_n": 957, "vg_n": 9, "fail_pct": 0.92, "exc_pct": 98.15, "pass_pct": 99.08}, "South__In-Person__Evening": {"n": 7408, "fail_n": 90, "exc_n": 7088, "vg_n": 230, "fail_pct": 1.21, "exc_pct": 95.68, "pass_pct": 98.79}, "North__In-Person__Morning": {"n": 477, "fail_n": 1, "exc_n": 467, "vg_n": 9, "fail_pct": 0.21, "exc_pct": 97.9, "pass_pct": 99.79}, "North__In-Person__Evening": {"n": 1829, "fail_n": 16, "exc_n": 1780, "vg_n": 33, "fail_pct": 0.87, "exc_pct": 97.32, "pass_pct": 99.13}, "E-Learning__Virtual__Evening": {"n": 4054, "fail_n": 23, "exc_n": 3987, "vg_n": 44, "fail_pct": 0.57, "exc_pct": 98.35, "pass_pct": 99.43}, "Distance__Virtual__Morning": {"n": 373, "fail_n": 0, "exc_n": 369, "vg_n": 4, "fail_pct": 0.0, "exc_pct": 98.93, "pass_pct": 100.0}, "Distance__Virtual__Evening": {"n": 1020, "fail_n": 3, "exc_n": 1005, "vg_n": 12, "fail_pct": 0.29, "exc_pct": 98.53, "pass_pct": 99.71}}, "gender__attend__shift": {"Boys__In-Person__Morning": {"n": 300, "fail_n": 17, "exc_n": 240, "vg_n": 43, "fail_pct": 5.67, "exc_pct": 80.0, "pass_pct": 94.33}, "Boys__In-Person__Evening": {"n": 13224, "fail_n": 378, "exc_n": 11868, "vg_n": 978, "fail_pct": 2.86, "exc_pct": 89.75, "pass_pct": 97.14}, "Boys__Virtual__Evening": {"n": 10, "fail_n": 0, "exc_n": 6, "vg_n": 4, "fail_pct": 0.0, "exc_pct": 60.0, "pass_pct": 100.0}, "Girls__In-Person__Morning": {"n": 5138, "fail_n": 48, "exc_n": 5023, "vg_n": 67, "fail_pct": 0.93, "exc_pct": 97.76, "pass_pct": 99.07}, "Girls__In-Person__Evening": {"n": 14373, "fail_n": 143, "exc_n": 13893, "vg_n": 337, "fail_pct": 0.99, "exc_pct": 96.66, "pass_pct": 99.01}, "Girls__Virtual__Morning": {"n": 373, "fail_n": 0, "exc_n": 369, "vg_n": 4, "fail_pct": 0.0, "exc_pct": 98.93, "pass_pct": 100.0}, "Girls__Virtual__Evening": {"n": 5074, "fail_n": 26, "exc_n": 4992, "vg_n": 56, "fail_pct": 0.51, "exc_pct": 98.38, "pass_pct": 99.49}}, "zone__gender__attend__shift": {"Al-Rawdah__Boys__In-Person__Evening": {"n": 915, "fail_n": 103, "exc_n": 680, "vg_n": 132, "fail_pct": 11.26, "exc_pct": 74.32, "pass_pct": 88.74}, "Al-Rawdah__Boys__Virtual__Evening": {"n": 10, "fail_n": 0, "exc_n": 6, "vg_n": 4, "fail_pct": 0.0, "exc_pct": 60.0, "pass_pct": 100.0}, "Al-Rawdah__Girls__In-Person__Morning": {"n": 1224, "fail_n": 8, "exc_n": 1200, "vg_n": 16, "fail_pct": 0.65, "exc_pct": 98.04, "pass_pct": 99.35}, "Al-Rawdah__Girls__In-Person__Evening": {"n": 1860, "fail_n": 18, "exc_n": 1802, "vg_n": 40, "fail_pct": 0.97, "exc_pct": 96.88, "pass_pct": 99.03}, "Central__Boys__In-Person__Morning": {"n": 300, "fail_n": 17, "exc_n": 240, "vg_n": 43, "fail_pct": 5.67, "exc_pct": 80.0, "pass_pct": 94.33}, "Central__Boys__In-Person__Evening": {"n": 2993, "fail_n": 70, "exc_n": 2596, "vg_n": 327, "fail_pct": 2.34, "exc_pct": 86.74, "pass_pct": 97.66}, "Central__Girls__In-Person__Morning": {"n": 648, "fail_n": 7, "exc_n": 621, "vg_n": 20, "fail_pct": 1.08, "exc_pct": 95.83, "pass_pct": 98.92}, "Central__Girls__In-Person__Evening": {"n": 2416, "fail_n": 31, "exc_n": 2322, "vg_n": 63, "fail_pct": 1.28, "exc_pct": 96.11, "pass_pct": 98.72}, "East__Boys__In-Person__Evening": {"n": 2851, "fail_n": 80, "exc_n": 2585, "vg_n": 186, "fail_pct": 2.81, "exc_pct": 90.67, "pass_pct": 97.19}, "East__Girls__In-Person__Morning": {"n": 686, "fail_n": 5, "exc_n": 677, "vg_n": 4, "fail_pct": 0.73, "exc_pct": 98.69, "pass_pct": 99.27}, "East__Girls__In-Person__Evening": {"n": 2020, "fail_n": 18, "exc_n": 1949, "vg_n": 53, "fail_pct": 0.89, "exc_pct": 96.49, "pass_pct": 99.11}, "West__Boys__In-Person__Evening": {"n": 2224, "fail_n": 67, "exc_n": 1984, "vg_n": 173, "fail_pct": 3.01, "exc_pct": 89.21, "pass_pct": 96.99}, "West__Girls__In-Person__Morning": {"n": 1128, "fail_n": 18, "exc_n": 1101, "vg_n": 9, "fail_pct": 1.6, "exc_pct": 97.61, "pass_pct": 98.4}, "West__Girls__In-Person__Evening": {"n": 2983, "fail_n": 22, "exc_n": 2889, "vg_n": 72, "fail_pct": 0.74, "exc_pct": 96.85, "pass_pct": 99.26}, "South__Boys__In-Person__Evening": {"n": 3965, "fail_n": 51, "exc_n": 3766, "vg_n": 148, "fail_pct": 1.29, "exc_pct": 94.98, "pass_pct": 98.71}, "South__Girls__In-Person__Morning": {"n": 975, "fail_n": 9, "exc_n": 957, "vg_n": 9, "fail_pct": 0.92, "exc_pct": 98.15, "pass_pct": 99.08}, "South__Girls__In-Person__Evening": {"n": 3443, "fail_n": 39, "exc_n": 3322, "vg_n": 82, "fail_pct": 1.13, "exc_pct": 96.49, "pass_pct": 98.87}, "North__Boys__In-Person__Evening": {"n": 276, "fail_n": 7, "exc_n": 257, "vg_n": 12, "fail_pct": 2.54, "exc_pct": 93.12, "pass_pct": 97.46}, "North__Girls__In-Person__Morning": {"n": 477, "fail_n": 1, "exc_n": 467, "vg_n": 9, "fail_pct": 0.21, "exc_pct": 97.9, "pass_pct": 99.79}, "North__Girls__In-Person__Evening": {"n": 1553, "fail_n": 9, "exc_n": 1523, "vg_n": 21, "fail_pct": 0.58, "exc_pct": 98.07, "pass_pct": 99.42}, "E-Learning__Girls__Virtual__Evening": {"n": 4054, "fail_n": 23, "exc_n": 3987, "vg_n": 44, "fail_pct": 0.57, "exc_pct": 98.35, "pass_pct": 99.43}, "Distance__Girls__Virtual__Morning": {"n": 373, "fail_n": 0, "exc_n": 369, "vg_n": 4, "fail_pct": 0.0, "exc_pct": 98.93, "pass_pct": 100.0}, "Distance__Girls__Virtual__Evening": {"n": 1020, "fail_n": 3, "exc_n": 1005, "vg_n": 12, "fail_pct": 0.29, "exc_pct": 98.53, "pass_pct": 99.71}}};
+
+// ══ STATE ═══════════════════════════════════════════════════════
+let activeFilters = { zone:[], gender:null, attend:null, shift:null };
+let CHARTS = {};
+
+// ─ Merge multiple zone slices into one aggregated slice ─────────
+function r2(v){ return Math.round(v*100)/100; }
+
+// Merge E-Learning + Distance → E-Learn in zone array data
+function normaliseZone(obj) {
+  if (!obj?.labels) return obj;
+  const res = {labels:[], fail_pct:[], exc_pct:[], n:[], fail_n_arr:[], exc_n_arr:[]};
+  obj.labels.forEach((lbl, i) => {
+    const mapped = (lbl==='E-Learning'||lbl==='Distance') ? 'E-Learn' : lbl;
+    const idx = res.labels.indexOf(mapped);
+    const sn  = (obj.n||[])[i]||0;
+    const sfn = obj.fail_n_arr ? (obj.fail_n_arr[i]||0) : Math.round(((obj.fail_pct||[])[i]||0)*sn/100);
+    const sen = obj.exc_n_arr  ? (obj.exc_n_arr[i]||0)  : Math.round(((obj.exc_pct||[])[i]||0)*sn/100);
+    if (idx===-1) {
+      res.labels.push(mapped); res.n.push(sn);
+      res.fail_n_arr.push(sfn); res.exc_n_arr.push(sen);
+    } else {
+      res.n[idx]+=sn; res.fail_n_arr[idx]+=sfn; res.exc_n_arr[idx]+=sen;
+    }
+  });
+  res.fail_pct = res.n.map((n,i)=>n>0?r2(res.fail_n_arr[i]/n*100):0);
+  res.exc_pct  = res.n.map((n,i)=>n>0?r2(res.exc_n_arr[i]/n*100):0);
+  return res;
+}
+
+function mergeSlices(arr) {
+  const m = {n:0,fail_n:0,exc_n:0,vg_n:0,
+    grade:{Excellent:0,'Very Good':0,Failed:0},
+    branch:{}, zone:{}, nat:{}, monthly:{}, day:{},
+    gender:{}, attend:{}, shift_s:{}};
+
+  for (const s of arr) {
+    m.n += s.n||0; m.fail_n += s.fail_n||0;
+    m.exc_n += s.exc_n||0; m.vg_n += s.vg_n||0;
+    m.grade.Excellent   += s.grade?.Excellent||0;
+    m.grade['Very Good']+= s.grade?.['Very Good']||0;
+    m.grade.Failed      += s.grade?.Failed||0;
+
+    // array dims
+    for (const dim of ['branch','zone','nat','monthly','day']) {
+      const src = s[dim]; if (!src?.labels) continue;
+      if (!m[dim].labels) m[dim]={labels:[],fail_n_arr:[],exc_n_arr:[],n:[]};
+      src.labels.forEach((lbl,i)=>{
+        const sn  = (src.n||[])[i]||0;
+        const sfn = Math.round(((src.fail_pct||[])[i]||0)*sn/100);
+        const sen = Math.round(((src.exc_pct||[])[i]||0)*sn/100);
+        const idx = m[dim].labels.indexOf(lbl);
+        if (idx===-1){
+          m[dim].labels.push(lbl);
+          m[dim].n.push(sn);
+          m[dim].fail_n_arr.push(sfn);
+          m[dim].exc_n_arr.push(sen);
+        } else {
+          m[dim].n[idx]+=sn;
+          m[dim].fail_n_arr[idx]+=sfn;
+          m[dim].exc_n_arr[idx]+=sen;
+        }
+      });
+    }
+    // scalar dims
+    for (const dim of ['gender','attend','shift_s']) {
+      const src = s[dim]; if (!src) continue;
+      for (const [k,v] of Object.entries(src)) {
+        if (!m[dim][k]) m[dim][k]={n:0,fail_n:0,exc_n:0};
+        m[dim][k].n+=v.n||0; m[dim][k].fail_n+=v.fail_n||0; m[dim][k].exc_n+=v.exc_n||0;
+      }
+    }
+  }
+
+  // recalculate pct
+  if (m.n>0){
+    m.fail_pct=r2(m.fail_n/m.n*100); m.exc_pct=r2(m.exc_n/m.n*100);
+    m.pass_pct=r2((m.n-m.fail_n)/m.n*100);
+  }
+  for (const dim of ['branch','zone','nat','monthly','day']) {
+    const d=m[dim]; if (!d.labels) continue;
+    d.fail_pct=d.n.map((n,i)=>n>0?r2(d.fail_n_arr[i]/n*100):0);
+    d.exc_pct =d.n.map((n,i)=>n>0?r2(d.exc_n_arr[i]/n*100):0);
+  }
+  for (const dim of ['gender','attend','shift_s']) {
+    for (const v of Object.values(m[dim])) {
+      if (v.n>0){ v.fail_pct=r2(v.fail_n/v.n*100); v.exc_pct=r2(v.exc_n/v.n*100); v.pass_pct=r2((v.n-v.fail_n)/v.n*100); }
+    }
+  }
+  return m;
+}
+
+// ─ Resolve current data based on active filters ─────────────────
+function getCurrentData() {
+  const zones  = activeFilters.zone || [];
+  const gender = activeFilters.gender;
+  const attend = activeFilters.attend;
+  const shift  = activeFilters.shift;
+  const hasOther = !!(gender || attend || shift);
+
+  // Nothing active
+  if (!zones.length && !hasOther) return SD.all;
+
+  // Expand E-Learn virtual zone → actual data keys
+  function expandZones(zArr) {
+    const out = [];
+    for (const z of zArr) {
+      if (z === 'E-Learn') out.push('E-Learning','Distance');
+      else out.push(z);
+    }
+    return [...new Set(out)];
+  }
+  const expandedZones = expandZones(zones);
+
+  // Multi-zone: merge zone slices (then apply other dims via cross-tab if needed)
+  if (expandedZones.length > 1 || (zones.length >= 1 && expandedZones.length > zones.length)) {
+    if (!hasOther) {
+      // pure multi-zone: merge zone slices directly
+      const slices = expandedZones.map(z=>SD.zone[z]).filter(Boolean);
+      return slices.length ? mergeSlices(slices) : SD.all;
+    } else {
+      // multi-zone + other dim: merge cross-tab slices
+      const otherEntries = [['gender',gender],['attend',attend],['shift',shift]].filter(([,v])=>v);
+      const ORDER = ['zone','gender','attend','shift'];
+      const slices = expandedZones.map(z=>{
+        const combo = [['zone',z],...otherEntries].sort((a,b)=>ORDER.indexOf(a[0])-ORDER.indexOf(b[0]));
+        const ck = combo.map(([d])=>d).join('__');
+        const vk = combo.map(([,v])=>v).join('__');
+        return CROSS[ck]?.[vk] || null;
+      }).filter(Boolean);
+      return slices.length ? mergeSlices(slices) : SD.all;
+    }
+  }
+
+  // Single zone or no zone + other dims
+  const singleZone = expandedZones[0] || null;
+  const ORDER = ['zone','gender','attend','shift'];
+  const combo = [['zone',singleZone],['gender',gender],['attend',attend],['shift',shift]]
+    .filter(([,v])=>v)
+    .sort((a,b)=>ORDER.indexOf(a[0])-ORDER.indexOf(b[0]));
+
+  if (combo.length===1) {
+    const [dim,val]=combo[0];
+    return (SD[dim]?.[val]) || SD.all;
+  }
+  const ck = combo.map(([d])=>d).join('__');
+  const vk = combo.map(([,v])=>v).join('__');
+  if (CROSS[ck]?.[vk]) return CROSS[ck][vk];
+  const [dim,val]=combo[0];
+  return (SD[dim]?.[val]) || SD.all;
+}
+
+// ══ COLOUR HELPERS ══════════════════════════════════════════════
+const C = {
+  g1:'#2B7E67', g2:'#86B3A8', gold:'#AF967A',
+  red:'#C0392B', orange:'#E67E22', mint2:'#deeee9',
+  muted:'#6b8278'
+};
+function failColor(v) {
+  return v > 5 ? C.red : v > 2 ? C.orange : v > 1 ? C.gold : C.g1;
+}
+function barColors(arr) { return arr.map(v => failColor(v)); }
+const GRID = '#deeee9';
+
+function defOpts(xTitle='', yTitle='') {
+  return {
+    responsive:true, maintainAspectRatio:false,
+    plugins:{ legend:{display:false}, tooltip:{mode:'index', intersect:false} },
+    scales:{
+      y:{ grid:{color:GRID}, ticks:{font:{size:11}}, title:{display:!!yTitle, text:yTitle, font:{size:10}} },
+      x:{ grid:{display:false}, ticks:{font:{size:11}}, title:{display:!!xTitle, text:xTitle, font:{size:10}} }
+    }
+  };
+}
+
+// ══ CHART BUILDERS ══════════════════════════════════════════════
+function buildAll() {
+  const D = getCurrentData();
+  if (CHARTS) Object.values(CHARTS).forEach(c => c && c.destroy && c.destroy());
+  CHARTS = {};
+
+  // ─ Grade donut
+  const gd = D.grade || {};
+  CHARTS.grade = new Chart('c-grade', {
+    type:'doughnut',
+    data:{
+      labels:['Excellent','Very Good','Failed'],
+      datasets:[{ data:[gd.Excellent||0, gd['Very Good']||0, gd.Failed||0],
+        backgroundColor:[C.g1, C.g2, C.red], borderWidth:4, borderColor:'#fff' }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false, cutout:'62%',
+      plugins:{
+        legend:{position:'bottom', labels:{font:{size:11}, boxWidth:12, padding:14}},
+        tooltip:{callbacks:{label:ctx=>{
+          const t = (gd.Excellent||0)+(gd['Very Good']||0)+(gd.Failed||0);
+          return ` ${ctx.label}: ${(ctx.raw||0).toLocaleString()} (${t?((ctx.raw/t)*100).toFixed(1):0}%)`;
+        }}}
+      }
+    }
+  });
+
+  // ─ Monthly line
+  const M = D.monthly || {};
+  CHARTS.monthLine = new Chart('c-monthly-line', {
+    type:'line',
+    data:{
+      labels: M.labels || [],
+      datasets:[{
+        label:'Failure Rate %',
+        data: M.fail_pct || [],
+        borderColor:C.red, backgroundColor:'rgba(192,57,43,.08)',
+        fill:true, tension:.4, pointRadius:5, borderWidth:2.5,
+        pointBackgroundColor:(M.fail_pct||[]).map(v => v>5?C.red:C.orange),
+        pointBorderColor:'#fff', pointBorderWidth:2
+      }]
+    },
+    options:{
+      ...defOpts('','Failure Rate (%)'),
+      plugins:{
+        legend:{display:false},
+        tooltip:{callbacks:{label:ctx=>` Failure: ${ctx.raw}%  (n=${(M.n||[])[ctx.dataIndex]?.toLocaleString()||''})`}}
+      }
+    }
+  });
+
+  // ─ Gender bar
+  const G = D.gender || {};
+  const gKeys = Object.keys(G).filter(k => G[k].n > 0);
+  const gLabels = gKeys.map(k => k==='Boys'?'Male':k==='Girls'?'Female':k);
+  CHARTS.gender = new Chart('c-gender', {
+    type:'bar',
+    data:{
+      labels: gLabels,
+      datasets:[
+        { label:'Failure %', data:gKeys.map(k=>G[k].fail_pct), backgroundColor:[C.orange, C.g1], borderRadius:6 },
+        { label:'Excellence %', data:gKeys.map(k=>G[k].exc_pct), backgroundColor:['rgba(175,150,122,.3)','rgba(43,126,103,.25)'], borderRadius:6 }
+      ]
+    },
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{position:'top', labels:{font:{size:10}, boxWidth:10}}},
+      scales:{ y:{grid:{color:GRID}}, x:{grid:{display:false}} }
+    }
+  });
+
+  // ─ Attend bar
+  const A = D.attend || {};
+  const aKeys = Object.keys(A).filter(k => A[k].n > 0);
+  CHARTS.attend = new Chart('c-attend', {
+    type:'bar',
+    data:{
+      labels: aKeys,
+      datasets:[
+        { label:'Failure %', data:aKeys.map(k=>A[k].fail_pct), backgroundColor:[C.red, C.g1], borderRadius:6 },
+        { label:'Excellence %', data:aKeys.map(k=>A[k].exc_pct), backgroundColor:['rgba(192,57,43,.2)','rgba(43,126,103,.2)'], borderRadius:6 }
+      ]
+    },
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{position:'top', labels:{font:{size:10}, boxWidth:10}}},
+      scales:{ y:{grid:{color:GRID}}, x:{grid:{display:false}} }
+    }
+  });
+
+  // ─ Shift bar
+  const SH = D.shift_s || {};
+  const shKeys = Object.keys(SH).filter(k => SH[k].n > 0);
+  CHARTS.shift = new Chart('c-shift', {
+    type:'bar',
+    data:{
+      labels: shKeys,
+      datasets:[
+        { label:'Failure %', data:shKeys.map(k=>SH[k].fail_pct), backgroundColor:[C.g2, C.gold], borderRadius:6 },
+        { label:'Excellence %', data:shKeys.map(k=>SH[k].exc_pct), backgroundColor:['rgba(134,179,168,.3)','rgba(175,150,122,.3)'], borderRadius:6 }
+      ]
+    },
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{position:'top', labels:{font:{size:10}, boxWidth:10}}},
+      scales:{ y:{grid:{color:GRID}}, x:{grid:{display:false}} }
+    }
+  });
+
+  // ─ Nat fail
+  const N = D.nat || {};
+  CHARTS.natFail = new Chart('c-nat-fail', {
+    type:'bar',
+    data:{
+      labels: N.labels || [],
+      datasets:[{ label:'Failure Rate (%)', data:N.fail_pct||[], backgroundColor:barColors(N.fail_pct||[]), borderRadius:5 }]
+    },
+    options:{ ...defOpts('Failure Rate (%)',''),
+      indexAxis:'y',
+      plugins:{legend:{display:false}, tooltip:{callbacks:{label:ctx=>` ${ctx.raw}%  (n=${(N.n||[])[ctx.dataIndex]?.toLocaleString()|| ''})`}}}
+    }
+  });
+
+  // ─ Nat exc
+  CHARTS.natExc = new Chart('c-nat-exc', {
+    type:'bar',
+    data:{
+      labels: N.labels || [],
+      datasets:[{ label:'Excellence Rate (%)', data:N.exc_pct||[], backgroundColor:C.g1, borderRadius:5 }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false, indexAxis:'y',
+      plugins:{legend:{display:false}},
+      scales:{ x:{min:70, max:100, grid:{color:GRID}, title:{display:true, text:'Excellence Rate (%)'}}, y:{grid:{display:false}} }
+    }
+  });
+
+  // ─ Branch
+  const BR = D.branch || {};
+  CHARTS.branch = new Chart('c-branch', {
+    type:'bar',
+    data:{
+      labels: BR.labels || [],
+      datasets:[
+        { label:'Failure %', data:BR.fail_pct||[], backgroundColor:barColors(BR.fail_pct||[]), borderRadius:5, yAxisID:'y' },
+        { label:'Excellence %', data:BR.exc_pct||[], type:'line', borderColor:C.g1, pointBackgroundColor:C.g1,
+          tension:.3, yAxisID:'y2', borderWidth:2.5, pointRadius:5, pointBorderColor:'#fff', pointBorderWidth:2 }
+      ]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{position:'top', labels:{font:{size:11}, boxWidth:10}}, tooltip:{mode:'index'}},
+      scales:{
+        y:{ grid:{color:GRID}, title:{display:true, text:'Failure (%)'} },
+        y2:{ position:'right', grid:{display:false}, min:50, max:105, title:{display:true, text:'Excellence (%)'} },
+        x:{ grid:{display:false}, ticks:{font:{size:10}, maxRotation:20} }
+      }
+    }
+  });
+
+  // ─ Zone
+  const Z = normaliseZone(D.zone || {});
+  CHARTS.zone = new Chart('c-zone', {
+    type:'bar',
+    data:{
+      labels: Z.labels || [],
+      datasets:[{ label:'Failure Rate (%)', data:Z.fail_pct||[], backgroundColor:barColors(Z.fail_pct||[]), borderRadius:5 }]
+    },
+    options:{ ...defOpts('Failure Rate (%)',''), indexAxis:'y',
+      plugins:{legend:{display:false}, tooltip:{callbacks:{label:ctx=>` ${ctx.raw}%  (n=${(Z.n||[])[ctx.dataIndex]?.toLocaleString()||''})`}}}
+    }
+  });
+
+  // ─ Day
+  const DY = D.day || {};
+  const maxF = Math.max(...(DY.fail_pct||[0]));
+  CHARTS.day = new Chart('c-day', {
+    type:'bar',
+    data:{
+      labels: DY.labels || [],
+      datasets:[{ label:'Failure Rate (%)', data:DY.fail_pct||[],
+        backgroundColor:(DY.fail_pct||[]).map(v => v===maxF ? C.red : C.g2), borderRadius:5 }]
+    },
+    options:{ ...defOpts('','%'), plugins:{legend:{display:false}} }
+  });
+
+  // ─ Monthly bar (stacked)
+  CHARTS.monthBar = new Chart('c-monthly-bar', {
+    type:'bar',
+    data:{
+      labels: M.labels || [],
+      datasets:[
+        { label:'Excellent', data:M.exc_n||M.n?.map((_,i)=>Math.round((M.exc_pct||[])[i]/100*(M.n||[])[i]))||[], backgroundColor:C.g1, stack:'s' },
+        { label:'Failed',    data:M.fail_n||M.n?.map((_,i)=>Math.round((M.fail_pct||[])[i]/100*(M.n||[])[i]))||[], backgroundColor:C.red, stack:'s' }
+      ]
+    },
+    options:{ responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{position:'top', labels:{font:{size:10}, boxWidth:10}}},
+      scales:{ x:{stacked:true, grid:{display:false}}, y:{stacked:true, grid:{color:GRID}} }
+    }
+  });
+
+  // ─ Cluster donut
+  const CL = SD.clusters || [];
+  CHARTS.clusterDonut = new Chart('c-cluster-donut', {
+    type:'doughnut',
+    data:{
+      labels: CL.map(c=>c.name),
+      datasets:[{ data:CL.map(c=>c.circles), backgroundColor:CL.map(c=>c.color), borderWidth:4, borderColor:'#fff' }]
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false, cutout:'58%',
+      plugins:{
+        legend:{position:'bottom', labels:{font:{size:10}, boxWidth:11, padding:10}},
+        tooltip:{callbacks:{label:ctx=>` ${ctx.label}: ${ctx.raw} classes (${((ctx.raw/719)*100).toFixed(1)}%)`}}
+      }
+    }
+  });
+
+  // ─ Cluster fail bar
+  CHARTS.clusterFail = new Chart('c-cluster-fail', {
+    type:'bar',
+    data:{
+      labels: CL.map(c=>c.name.split(' — ')[1]||c.name),
+      datasets:[{ data:CL.map(c=>c.fail_pct), backgroundColor:CL.map(c=>c.color), borderRadius:6 }]
+    },
+    options:{ ...defOpts('','Failure Rate (%)'),
+      plugins:{legend:{display:false}, tooltip:{callbacks:{label:ctx=>` Failure: ${ctx.raw}%`}}}
+    }
+  });
+
+  // ─ Cluster size
+  CHARTS.clusterSize = new Chart('c-cluster-size', {
+    type:'bar',
+    data:{
+      labels: CL.map(c=>c.name.split(' — ')[1]||c.name),
+      datasets:[{ data:CL.map(c=>c.avg_size), backgroundColor:CL.map(c=>c.color), borderRadius:6 }]
+    },
+    options:{ ...defOpts('','Avg # Tests'), plugins:{legend:{display:false}} }
+  });
+
+  // ─ Cluster diversity
+  CHARTS.clusterDiv = new Chart('c-cluster-div', {
+    type:'bar',
+    data:{
+      labels: CL.map(c=>c.name.split(' — ')[1]||c.name),
+      datasets:[{ data:CL.map(c=>c.nat_div), backgroundColor:CL.map(c=>c.color), borderRadius:6 }]
+    },
+    options:{ ...defOpts('','Avg Nationalities'), plugins:{legend:{display:false}} }
+  });
+
+  // ─ Model compare
+  const models = SD.models || [];
+  CHARTS.models = new Chart('c-models', {
+    type:'bar',
+    data:{
+      labels:['Accuracy','Recall','F1 ×10','AUC-ROC'],
+      datasets: models.map((m,i) => ({
+        label:m.model, data:[m.accuracy, m.recall, m.f1, m.auc],
+        backgroundColor:[C.gold, C.g2, C.g1][i], borderRadius:5
+      }))
+    },
+    options:{
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{position:'top', labels:{font:{size:11}, boxWidth:10}},
+        tooltip:{callbacks:{label:ctx=>` ${ctx.dataset.label}: ${ctx.raw}%`}}},
+      scales:{ y:{min:0, max:100, grid:{color:GRID}, ticks:{callback:v=>v+'%'}}, x:{grid:{display:false}} }
+    }
+  });
+
+  // ─ Features
+  const FT = SD.features || {};
+  CHARTS.features = new Chart('c-features', {
+    type:'bar',
+    data:{
+      labels: FT.labels || [],
+      datasets:[{ data:FT.values||[], backgroundColor:(FT.values||[]).map((_,i)=>i<3?C.red:i<6?C.orange:C.g2), borderRadius:5 }]
+    },
+    options:{ ...defOpts('Importance (%)',''), indexAxis:'y',
+      plugins:{legend:{display:false}}
+    }
+  });
+
+  updateKPIs(D);
+}
+
+// ── Cluster table
+function buildClusterTable() {
+  const tbody = document.getElementById('cluster-tbody');
+  if (!tbody) return;
+  const priority = ['Monitor','Maintain','Support','Review','🚨 Immediate Action'];
+  tbody.innerHTML = '';
+  (SD.clusters||[]).forEach((c,i) => {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><span class="tier-dot" style="background:${c.color}"></span><strong>${c.name}</strong></td>
+      <td><strong>${c.circles}</strong></td>
+      <td style="color:${c.color};font-weight:800">${c.fail_pct}%</td>
+      <td>${c.avg_size.toLocaleString()}</td>
+      <td>${c.nat_div}</td>
+      <td><span class="badge" style="background:${c.color}">${priority[i]}</span></td>`;
+    tbody.appendChild(tr);
+  });
+}
+
+// ── KPI update
+function updateKPIs(D) {
+  const t = D.n || D.total || 0;
+  document.getElementById('kpi-total').textContent = t.toLocaleString();
+  document.getElementById('kpi-pass').textContent  = (D.pass_pct||0).toFixed(1)+'%';
+  document.getElementById('kpi-exc').textContent   = (D.exc_pct||0).toFixed(1)+'%';
+  document.getElementById('kpi-fail').textContent  = (D.fail_pct||0).toFixed(1)+'%';
+  // Header stats
+  document.getElementById('hs-total').textContent  = t.toLocaleString();
+  document.getElementById('hs-exc').textContent    = (D.exc_pct||0).toFixed(1)+'%';
+  document.getElementById('hs-fail').textContent   = (D.fail_pct||0).toFixed(1)+'%';
+}
+
+// ══ SLICER LOGIC ════════════════════════════════════════════════
+document.querySelectorAll('.slicer-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const dim = btn.dataset.dim;
+    const val = btn.dataset.val;
+    const isActive = btn.classList.contains('active');
+
+    if (dim === 'zone') {
+      // Multi-select: toggle this zone in the array
+      if (isActive) {
+        activeFilters.zone = activeFilters.zone.filter(v=>v!==val);
+        btn.classList.remove('active');
+      } else {
+        activeFilters.zone = [...(activeFilters.zone||[]), val];
+        btn.classList.add('active');
+      }
+    } else {
+      // Radio for other dims
+      document.querySelectorAll(`.slicer-btn[data-dim="${dim}"]`).forEach(b=>b.classList.remove('active'));
+      if (isActive) {
+        activeFilters[dim] = null;
+      } else {
+        activeFilters[dim] = val;
+        btn.classList.add('active');
+      }
+    }
+    updateFilterBar();
+    buildAll();
+  });
+});
+
+function resetFilters() {
+  activeFilters = { zone:[], gender:null, attend:null, shift:null };
+  document.querySelectorAll('.slicer-btn').forEach(b => b.classList.remove('active'));
+  updateFilterBar();
+  buildAll();
+}
+
+function updateFilterBar() {
+  const bar   = document.getElementById('activeBar');
+  const chips = document.getElementById('activeChips');
+  const nEl   = document.getElementById('filteredN');
+  const zones   = activeFilters.zone || [];
+  const others  = [['gender',activeFilters.gender],['attend',activeFilters.attend],['shift',activeFilters.shift]].filter(([,v])=>v);
+  const hasAny  = zones.length > 0 || others.length > 0;
+
+  if (!hasAny) { bar.classList.remove('visible'); return; }
+  bar.classList.add('visible');
+  const D = getCurrentData();
+  const n = D.n || 0;
+
+  let chipHtml = '';
+  if (zones.length > 0) {
+    chipHtml += `<span class="active-filter-chip">Zone: <strong>${zones.join(' + ')}</strong></span>`;
+  }
+  if (chipHtml && others.length) chipHtml += '<span style="color:var(--muted);padding:0 4px">·</span>';
+  chipHtml += others.map(([dim,val])=>
+    `<span class="active-filter-chip">${dim}: <strong>${val}</strong></span>`
+  ).join('<span style="color:var(--muted);padding:0 4px">·</span>');
+
+  chips.innerHTML = chipHtml;
+  nEl.textContent = `${n.toLocaleString()} tests in view`;
+}
+
+// ══ TABS ════════════════════════════════════════════════════════
+function showPage(id, el) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  el.classList.add('active');
+}
+
+
+
+// ══ INIT ════════════════════════════════════════════════════════
+window.addEventListener('load', () => {
+  buildClusterTable();
+  buildAll();
+});
+</script>
+
+
+</body>
+</html>
